@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="ts-cyan" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="ts-violet" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="ts-pink" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#f9a8d4"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round" stroke-width="1.5">
+    <!-- bottom layer -->
+    <path d="M10 43 L32 54 L32 58 L10 47 Z" fill="#92446d" stroke="#92446d"/>
+    <path d="M54 43 L32 54 L32 58 L54 47 Z" fill="#c35b92" stroke="#c35b92"/>
+    <path d="M32 32 L54 43 L32 54 L10 43 Z" fill="url(#ts-pink)" stroke="#f472b6"/>
+    <!-- middle layer -->
+    <path d="M10 29 L32 40 L32 44 L10 33 Z" fill="#533794" stroke="#533794"/>
+    <path d="M54 29 L32 40 L32 44 L54 33 Z" fill="#6f4ac5" stroke="#6f4ac5"/>
+    <path d="M32 18 L54 29 L32 40 L10 29 Z" fill="url(#ts-violet)" stroke="#8b5cf6"/>
+    <!-- top layer -->
+    <path d="M10 15 L32 26 L32 30 L10 19 Z" fill="#147f8f" stroke="#147f8f"/>
+    <path d="M54 15 L32 26 L32 30 L54 19 Z" fill="#1ba9be" stroke="#1ba9be"/>
+    <path d="M32 4 L54 15 L32 26 L10 15 Z" fill="url(#ts-cyan)" stroke="#22d3ee"/>
+  </g>
+</svg>
