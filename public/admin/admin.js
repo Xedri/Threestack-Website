@@ -88,7 +88,7 @@ requestForm.addEventListener('submit',async event=>{
 });
 async function enter(data){
  adopt(data);message('Verifying founder access…');
- try{await loadLeads();store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#password-setup').hidden=false;}
+ try{await loadLeads();store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#password-setup').hidden=true;}
  catch(e){clearSession();throw e;}
 }
 logout.addEventListener('click',async()=>{
