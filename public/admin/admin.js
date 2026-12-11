@@ -18,8 +18,9 @@ function clearSession(){epoch++;session=null;token='';recovery=false;prospectsCa
 function configReady(){return typeof cfg.url==='string'&&cfg.url.startsWith('https://')&&typeof cfg.key==='string'&&cfg.key.length>10;}
 async function api(path,options={}){
  if(!configReady())throw Error('Site configuration is unavailable.');
- if((path.startsWith('/rest/')||path==='/auth/v1/user')&&session&&session.expires_at*1000-Date.now()<90000)await refresh();
  const generation=epoch;
+ if((path.startsWith('/rest/')||path==='/auth/v1/user')&&session&&session.expires_at*1000-Date.now()<90000)await refresh();
+ if(generation!==epoch)throw Error('Session changed');
  const headers={apikey:cfg.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers};
  const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(generation!==epoch)throw Error('Session changed');
@@ -64,7 +65,6 @@ async function loadLeads(){
     article.append(form);list.append(article);
   }
   message(rows.length+' recent inquiries loaded (maximum 100).');
-  document.querySelector('#crm-workspace').hidden=false;
   try{await loadProspects();}catch{message('Inquiries loaded. Prospect tracker temporarily unavailable; refresh or try signing in again.');}
 }
 
@@ -88,7 +88,7 @@ requestForm.addEventListener('submit',async event=>{
 });
 async function enter(data){
  adopt(data);message('Verifying founder access…');
- try{await loadLeads();store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#password-setup').hidden=true;}
+ try{await loadLeads();store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#crm-workspace').hidden=false;document.querySelector('#password-setup').hidden=true;}
  catch(e){clearSession();throw e;}
 }
 logout.addEventListener('click',async()=>{
@@ -159,7 +159,7 @@ function renderProspects(){
  else if(prospectFilter.value==='active')show=active;
  else if(prospectFilter.value==='won')show=won;
  const q=document.querySelector('#prospect-search').value.trim().toLowerCase();show=show.filter(p=>[p.business,p.city,p.niche,p.stage,p.contact_channel].join(' ').toLowerCase().includes(q));renderSummary(show);
- if(show.length===0){prospectList.append(element('p','No matching prospects yet. Add a clinic above to begin.'));return;}
+ if(show.length===0){prospectList.append(element('p','No matching prospects. Add a business prospect or change your filters.'));return;}
  for(const p of show){
   const a=element('article','');a.id='prospect-'+p.id;a.hidden=true;
   const isDue=!closedStage(p.stage)&&p.next_follow_up&&p.next_follow_up<=now;
@@ -177,11 +177,11 @@ function renderProspects(){
   f.append(field('quote_usd',p.quote_usd,'number'));
   f.append(field('notes',p.notes,'textarea',4000));
   const save=element('button','Save prospect');save.className='btn btn-primary';save.type='submit';
-  const mark=element('button','Mark contacted today');mark.className='btn btn-ghost';mark.type='button';
-  mark.addEventListener('click',()=>{f.elements.last_contact.value=dateToday();if(f.elements.stage.value==='Researching')f.elements.stage.value='Contacted';if(!f.elements.next_follow_up.value)f.elements.next_follow_up.value='';message('Contact date set; click Save prospect to store it.');});
+  const mark=element('button','Mark contacted today');mark.className='btn btn-ghost';mark.type='button';mark.disabled=closedStage(p.stage);
+  mark.addEventListener('click',()=>{f.elements.last_contact.value=dateToday();if(f.elements.stage.value==='Researching')f.elements.stage.value='Contacted';const days={'Contacted':3,'Replied':2,'Qualified':2,'Proposal sent':3,'Negotiation':2}[f.elements.stage.value];if(days){const date=new Date(dateToday()+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+days);f.elements.next_follow_up.value=date.toISOString().slice(0,10);}message('Contact date set; click Save prospect to store it.');});
   f.append(save,mark);
   f.addEventListener('submit',async e=>{
-   e.preventDefault();if(!token)return;
+   e.preventDefault();if(!token||recovery)return;
    const d=Object.fromEntries(new FormData(f));
    const score=Number(d.score);
    if(!Number.isInteger(score)||score<0||score>100){message('Score must be a whole number between 0 and 100.');return;}
@@ -211,8 +211,9 @@ prospectForm.addEventListener('submit',async e=>{
  try{
   const data=Object.fromEntries(new FormData(prospectForm));
   data.business=data.business.trim();data.score=Number(data.score);
-  if(!data.business||!Number.isInteger(data.score)||data.score<0||data.score>100)throw Error('Invalid prospect');
+  if(data.business.length<2||!Number.isInteger(data.score)||data.score<0||data.score>100)throw Error('Invalid prospect');
   if(data.website&& !/^https:\/\//i.test(data.website))throw Error('Use an HTTPS website URL');
+  await loadProspects();
   if(prospectsCache.some(p=>duplicateKey(p)===duplicateKey(data)))throw Error('Duplicate business and city');
   const created=await api('/rest/v1/prospects?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(data)});
   if(!Array.isArray(created)||created.length!==1)throw Error('Not created');
@@ -230,7 +231,7 @@ document.querySelector('#prospect-refresh').addEventListener('click',async()=>{
 const duplicateKey=p=>[p.business,p.city].map(v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ')).join('|');
 function addScorecard(form,initial){
  const d=element('details','');d.className='scorecard';d.append(element('summary','Qualification scorecard (optional calculator)'));
- const fields=[['Website need',30],['Appointment friction',25],['Business activity',20],['Decision-maker access',15],['Commercial fit',10]];
+ const fields=[['Website need',30],['Customer inquiry friction',25],['Business activity',20],['Decision-maker access',15],['Commercial fit',10]];
  const inputs=fields.map(([name,max])=>{const l=element('label',name+' / '+max);const i=document.createElement('input');i.type='number';i.min=0;i.max=max;i.step=1;i.value=0;l.append(i);d.append(l);return i;});
  const b=element('button','Apply calculated score');b.type='button';b.className='btn btn-ghost';b.onclick=()=>{if(inputs.every(i=>i.checkValidity()&&i.value!=='')){form.elements.score.value=inputs.reduce((n,i)=>n+Number(i.value),0);message('Score calculated. Save the prospect to retain the total.');}else message('Check scorecard limits.');};d.append(b,element('p','Only the total is saved; component values are not stored.'));form.append(d);
 }
@@ -247,6 +248,6 @@ function parseCsv(text){let rows=[],row=[],v='',quoted=false;for(let i=0;i<text.
 function csvCell(v){let t=String(v??'');if(/^[\s]*[=+@-]/.test(t)||/^[\t\r]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"';}
 document.querySelector('#csv-export').onclick=()=>{if(!token||recovery)return;const blob=new Blob([csvCols.join(',')+'\r\n'+prospectsCache.map(p=>csvCols.map(k=>csvCell(p[k])).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='threestack-prospects.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 document.querySelector('#csv-import').onclick=async()=>{if(!token||recovery)return;const b=document.querySelector('#csv-import'),file=document.querySelector('#csv-file').files[0];if(!file||file.size>500000){message('Choose a CSV under 500 KB.');return;}b.disabled=true;const generation=epoch;try{const rows=parseCsv((await file.text()).replace(/^\uFEFF/,''));const headers=rows.shift()||[];if(!headers.includes('business')||headers.some(k=>!csvCols.includes(k))||new Set(headers).size!==headers.length||rows.length>100)throw Error('Invalid CSV headers or more than 100 rows');await loadProspects();const seen=new Set(prospectsCache.map(duplicateKey));let batch=[],skipped=0;for(const row of rows){if(row.length!==headers.length)throw Error('CSV column count mismatch');const d=Object.fromEntries(headers.map((k,i)=>[k,row[i].trim()]));d.score=Number(d.score||0);d.stage=d.stage||'Researching';if(!d.business||d.business.length<2||d.business.length>150||!Number.isInteger(d.score)||d.score<0||d.score>100||!pipelineStages.includes(d.stage)||(d.website&&!/^https:\/\//i.test(d.website)))throw Error('Invalid business, score, stage or website');if(seen.has(duplicateKey(d))){skipped++;continue;}seen.add(duplicateKey(d));batch.push(d);}if(!batch.length){message('No new rows; '+skipped+' duplicates skipped.');return;}if(generation!==epoch||!confirm('Import '+batch.length+' prospects and skip '+skipped+' duplicates?'))return;await api('/rest/v1/prospects',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(batch)});await loadProspects();message('Imported '+batch.length+' prospects; skipped '+skipped+'.');}catch(e){message('Import failed: '+e.message);}finally{b.disabled=false;}};
-document.querySelector('#prospect-search').oninput=renderProspects;document.querySelector('#prospect-view').onchange=renderProspects;document.querySelector('#nav-kanban').onclick=()=>{document.querySelector('#prospect-view').value='kanban';renderProspects();document.querySelector('#tracker-heading').scrollIntoView();};addScorecard(prospectForm,0);
+document.querySelector('#prospect-search').oninput=renderProspects;document.querySelector('#prospect-view').onchange=renderProspects;addScorecard(prospectForm,0);
 
 if(!configReady()){requestButton.disabled=true;message('CRM authentication is not configured.');}else{handleMagicLink();}
