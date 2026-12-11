@@ -61,7 +61,28 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 .crm-glass :focus-visible{outline:3px solid #a5f3fc;outline-offset:3px}
 @media(max-width:760px){.crm-glass .crm-panels{grid-template-columns:1fr}.crm-glass .crm-private{font-size:11px}.crm-glass .crm-intro{margin-top:24px}.crm-glass .crm-toolbar label{width:100%}}
 @media(prefers-reduced-motion:reduce){.crm-glass *{animation:none!important;transition:none!important}}
-.crm-nav{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #52647e;border-radius:16px;background:#172338}.crm-nav a,.crm-nav button{padding:8px;text-align:left;color:#a5f3fc;background:none;border:0;font:inherit;text-decoration:none}.crm-nav a:hover,.crm-nav button:hover{background:#263d52}.crm-table-wrap,.crm-board{overflow-x:auto}.crm-table-wrap table{width:100%;border-collapse:collapse;font-size:14px}.crm-table-wrap td,.crm-table-wrap th{padding:12px;text-align:left;border-bottom:1px solid #52647e}.crm-board{display:flex;gap:12px;align-items:flex-start}.crm-column{min-width:220px;max-width:260px;padding:12px;background:#172338;border:1px solid #52647e;border-radius:14px}.crm-column article{padding:12px;margin:8px 0}.crm-glass #prospects article{scroll-margin-top:20px}.scorecard{grid-column:1/-1;border:1px solid #52647e;padding:12px;border-radius:12px}.scorecard label{display:inline-block;width: min(100%,180px);margin:8px}.crm-glass #crm-workspace{position:relative}@media(min-width:1000px){.crm-glass #crm-workspace{padding-left:190px}.crm-nav{position:absolute;left:0;top:0;width:150px}.crm-glass #leads{margin-left:190px}}@media(max-width:999px){.crm-nav{flex-direction:row;flex-wrap:wrap}}.crm-glass .password-wrap{position:relative;display:block}.crm-glass .password-wrap input{padding-right:52px}.crm-glass .password-eye{position:absolute;right:4px;top:6px;bottom:0;width:44px;min-height:44px;margin:0;padding:0;display:grid;place-items:center;background:transparent;border:0;border-radius:8px;color:#bac8df;cursor:pointer}.crm-glass .password-eye:hover{color:#a5f3fc}.crm-glass .password-eye[aria-pressed="true"]{color:#a5f3fc}</style>
+.crm-nav{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #52647e;border-radius:16px;background:#172338}.crm-nav a,.crm-nav button{padding:8px;text-align:left;color:#a5f3fc;background:none;border:0;font:inherit;text-decoration:none}.crm-nav a:hover,.crm-nav button:hover{background:#263d52}.crm-table-wrap,.crm-board{overflow-x:auto}.crm-table-wrap table{width:100%;border-collapse:collapse;font-size:14px}.crm-table-wrap td,.crm-table-wrap th{padding:12px;text-align:left;border-bottom:1px solid #52647e}.crm-board{display:flex;gap:12px;align-items:flex-start}.crm-column{min-width:220px;max-width:260px;padding:12px;background:#172338;border:1px solid #52647e;border-radius:14px}.crm-column article{padding:12px;margin:8px 0}.crm-glass #prospects article{scroll-margin-top:20px}.scorecard{grid-column:1/-1;border:1px solid #52647e;padding:12px;border-radius:12px}.scorecard label{display:inline-block;width: min(100%,180px);margin:8px}.crm-glass #crm-workspace{position:relative}@media(min-width:1000px){.crm-glass #crm-workspace{padding-left:190px}.crm-nav{position:absolute;left:0;top:0;width:150px}.crm-glass #leads{margin-left:190px}}@media(max-width:999px){.crm-nav{flex-direction:row;flex-wrap:wrap}}.crm-glass .password-wrap{position:relative;display:block}.crm-glass .password-wrap input{padding-right:52px}.crm-glass .password-eye{position:absolute;right:4px;top:6px;bottom:0;width:44px;min-height:44px;margin:0;padding:0;display:grid;place-items:center;background:transparent;border:0;border-radius:8px;color:#bac8df;cursor:pointer}.crm-glass .password-eye:hover{color:#a5f3fc}.crm-glass .password-eye[aria-pressed="true"]{color:#a5f3fc}/* Agency application layout */
+.crm-glass:has(#crm-workspace:not([hidden])) main{max-width:none;padding:16px 24px 40px}
+.crm-glass:has(#crm-workspace:not([hidden])) .crm-intro{display:none}
+.crm-glass #crm-workspace{padding-left:0}
+.crm-glass .crm-nav{position:static;width:auto;box-sizing:border-box;gap:5px;background:rgba(13,23,39,.94);padding:18px;align-self:start}
+.crm-glass .crm-nav button{width:100%;margin:0;min-height:44px;border-radius:8px;color:#c1cde0;padding:10px 12px}
+.crm-glass .crm-nav button[aria-current="page"]{background:#24465b;color:#b6f7ff;font-weight:700}
+.workspace-label{font-weight:700;margin:0 0 16px}
+.crm-glass #crm-workspace:not([hidden]){display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
+.crm-glass #crm-workspace>.crm-nav{grid-column:1;grid-row:1/8;position:sticky;top:16px}
+.crm-glass #crm-workspace>:not(.crm-nav){grid-column:2;min-width:0}
+.app-top{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #40516a;padding-bottom:12px}
+.crm-glass .app-top h2{font-size:30px;margin:0}
+.crm-glass .crm-panels{display:block}
+.crm-glass #leads{margin-left:0}
+.crm-glass .crm-stats span{display:flex;flex-direction:column;min-height:70px;justify-content:center}
+.crm-glass #overview-pipeline,.crm-glass #overview-due{padding:20px;border:1px solid #40516a;background:rgba(25,38,59,.72);border-radius:16px;margin:16px 0}
+.pipeline-meter{display:grid;grid-template-columns:130px 1fr 32px;align-items:center;gap:10px;margin:10px 0;font-size:13px}
+.pipeline-track{height:8px;background:#0a1220;border-radius:10px;overflow:hidden}.pipeline-fill{height:100%;background:#83dce6;border-radius:10px}
+.crm-glass .crm-board{padding-bottom:16px}.crm-glass .crm-column{min-width:240px}.crm-glass .crm-table-wrap{background:rgba(25,38,59,.72);border:1px solid #40516a;border-radius:14px}
+@media(max-width:850px){.crm-glass #crm-workspace:not([hidden]){display:block}.crm-glass #crm-workspace>.crm-nav{position:static;display:flex;flex-direction:row;overflow:auto;flex-wrap:nowrap;margin-bottom:16px}.crm-glass .crm-nav button{width:auto;white-space:nowrap}.crm-glass .crm-nav p{display:none}.crm-glass:has(#crm-workspace:not([hidden])) main{padding:12px}.app-top{margin-bottom:16px}}
+</style>
 </head>
 <body class="crm-glass">
 <main>
@@ -93,10 +114,10 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 </form>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="crm-workspace" hidden>
-<nav class="crm-nav" aria-label="Workspace navigation"><a href="#crm-stats">Overview</a><a href="#prospect-add">Add prospect</a><a href="#tracker-heading">Prospects</a><button type="button" id="nav-kanban">Pipeline</button><a href="#inquiry-heading">Inquiries</a><a href="#password-setup">Settings</a></nav><h2>Sales workspace</h2>
+<nav class="crm-nav" aria-label="Workspace navigation"><p class="crm-eyebrow">THREESTACK AGENCY</p><p class="workspace-label">Sales workspace</p><button type="button" data-page="overview">Overview</button><button type="button" data-page="contacts">Contacts</button><button type="button" data-page="pipeline" id="nav-kanban">Opportunities</button><button type="button" data-page="tasks">Follow-ups</button><button type="button" data-page="inquiries">Website inquiries</button><button type="button" data-page="automation">Automations</button><button type="button" data-page="settings">Settings</button></nav><div class="app-top"><div><p class="crm-eyebrow">AGENCY / WORKSPACE</p><h2 id="page-title">Overview</h2></div><button type="button" class="btn btn-primary" data-page="add">+ Add prospect</button></div><section data-panel="overview">
 <div class="crm-stats" id="crm-stats" aria-live="polite"></div>
-<div class="crm-panels">
-<section class="crm-panel" aria-label="Add prospect">
+<div id="overview-pipeline"></div><div id="overview-due"></div></section><div class="crm-panels">
+<section class="crm-panel" data-panel="add" aria-label="Add prospect">
 <h2>Add outbound prospect</h2>
 <form id="prospect-add">
 <label>Business name * <input name="business" maxlength="150" required></label>
@@ -111,25 +132,26 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 </form>
 <p class="crm-subtle">Add only publicly relevant business details. Do not copy patient data or scrape personal contact information.</p>
 </section>
-<section class="crm-panel" aria-label="Follow-up automations">
+<section class="crm-panel" data-panel="automation" aria-label="Follow-up automations">
 <h2>Follow-up automations</h2>
 <p>Automatically suggests next contact after stage changes: Contacted → 3 days; Replied or Qualified → 2 days; Proposal sent → 3 days; Negotiation → 2 days.</p>
 <p>Won, Lost and Do not contact clear the reminder. Due and overdue items appear below each time you open or refresh the dashboard.</p>
 <p class="crm-subtle">No automatic messages are sent. Founders review every outreach message manually.</p>
 </section></div>
-<h2 id="tracker-heading">Outbound prospect tracker</h2>
+<section data-panel="tracker"><h2 id="tracker-heading">Outbound prospect tracker</h2>
 <div class="crm-toolbar"><label>Search prospects<input id="prospect-search" type="search" placeholder="Business, city, industry"></label><label>View<select id="prospect-view"><option value="table">Table</option><option value="kanban">Kanban</option></select></label>
 <label>Filter prospects <select id="prospect-filter"><option value="all">All stages</option><option value="due">Due or overdue</option><option value="active">Active pipeline</option><option value="won">Won</option></select></label>
 <button type="button" id="prospect-refresh" class="btn btn-ghost">Refresh tracker</button>
 </div>
 <div class="crm-toolbar"><button type="button" class="btn btn-ghost" id="csv-export">Export loaded prospects CSV</button><label>Import CSV (up to 100 rows)<input type="file" id="csv-file" accept=".csv,text/csv"></label><button type="button" class="btn btn-ghost" id="csv-import">Review and import</button></div><p class="hint">CSV columns: business, niche, city, website, contact_channel, observed_issue, score, stage. Existing business + city matches are skipped.</p><div id="prospect-summary"></div><div id="prospects" aria-label="Outbound sales prospects"></div>
-<h2 id="inquiry-heading">Incoming website inquiries</h2>
+</section><section data-panel="inquiries"><h2 id="inquiry-heading">Incoming website inquiries</h2>
 <p class="crm-subtle">These leads came through your website contact form; keep them separate from outbound research.</p>
+<section id="leads" aria-label="Customer inquiries"></section></section>
 </section>
-<section id="leads" aria-label="Customer inquiries"></section>
 </main>
 <script src="../js/config.js"></script>
 <script defer src="admin.js?v=3.2"></script>
 <script src="password-visibility.js" defer></script>
+<script defer src="workspace.js"></script>
 </body>
 </html>
