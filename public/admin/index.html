@@ -25,7 +25,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <main>
 <a href="../" class="hint">← Back to ThreeStack</a>
 <h1>ThreeStack CRM</h1>
-<p class="hint">Private founder dashboard. Sign in using a private, one-time link sent to your authorized founder email address.</p>
+<p class="hint">Private founder dashboard. Sign in with your authorized email link or password. Sessions survive refreshes in this tab.</p>
 <section id="auth-panel" class="auth-panel" aria-label="Founder sign-in">
 <form id="request-code">
 <label for="founder-email">Founder email address</label>
@@ -33,9 +33,23 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <button class="btn btn-primary" type="submit">Email me a sign-in link</button>
 </form>
 
+<form id="password-login">
+<h2>Password sign-in</h2>
+<label>Founder email<input type="email" name="email" autocomplete="username" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button class="btn btn-primary" type="submit">Sign in with password</button>
+</form>
+<p class="hint">Forgot your password? Request a sign-in link above, then set a new password after signing in.</p>
 <p class="hint">Only accounts authorized by ThreeStack can access customer inquiries. The email link is single-use and expires automatically. Open it in the same browser.</p>
 </section>
 <button id="logout" class="btn btn-ghost" type="button" hidden>Sign out</button>
+<form id="password-setup" class="auth-panel" hidden>
+<h2>Set or change password</h2>
+<label>New password<input type="password" name="password" minlength="12" autocomplete="new-password" required></label>
+<label>Confirm password<input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label>
+<button class="btn btn-primary" type="submit">Save password</button>
+<p class="hint">Use a unique password. Sign out when using a shared device.</p>
+</form>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="crm-workspace" hidden>
 <h2>Sales workspace</h2>
