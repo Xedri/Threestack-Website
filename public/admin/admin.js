@@ -58,7 +58,7 @@ async function loadLeads(){
   }
   message(rows.length+' recent inquiries loaded (maximum 100).');
   document.querySelector('#crm-workspace').hidden=false;
-  await loadProspects();
+  try{await loadProspects();}catch{message('Inquiries loaded. Prospect tracker temporarily unavailable; refresh or try signing in again.');}
 }
 
 requestForm.addEventListener('submit',async event=>{
@@ -120,7 +120,7 @@ const closedStage=s=>['Won','Lost','Do not contact'].includes(s);
 function todayPhilippines(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function dateToday(){const pieces=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const g=k=>pieces.find(p=>p.type===k).value;return g('year')+'-'+g('month')+'-'+g('day');}
 function optionSelect(name,values,selected){const label=element('label',name.replaceAll('_',' '));const input=document.createElement('select');input.name=name;for(const v of values){const o=element('option',v);o.value=v;input.append(o);}input.value=selected||values[0];label.append(input);return label;}
-function field(name,value,type='text',maximum){const label=element('label',name.replaceAll('_',' '));const input=type==='textarea'?document.createElement('textarea'):document.createElement('input');input.name=name;if(type!=='textarea')input.type=type;if(maximum)input.maxLength=maximum;if(type==='number'){input.min='0';input.max='1000000';input.step='any';}input.value=value??'';label.append(input);return label;}
+function field(name,value,type='text',maximum){const label=element('label',name.replaceAll('_',' '));const input=type==='textarea'?document.createElement('textarea'):document.createElement('input');input.name=name;if(type!=='textarea')input.type=type;if(maximum)input.maxLength=maximum;if(type==='number'){input.min='0';input.max=name==='score'?'100':'1000000';input.step=name==='score'?'1':'0.01';}input.value=value??'';label.append(input);return label;}
 function renderProspects(){
  prospectList.replaceChildren();prospectStats.replaceChildren();
  const now=dateToday();
@@ -162,7 +162,7 @@ function renderProspects(){
    if(!Number.isInteger(score)||score<0||score>100){message('Score must be a whole number between 0 and 100.');return;}
    const changes={stage:d.stage,score,last_contact:d.last_contact||null,next_follow_up:d.next_follow_up||null,quote_usd:d.quote_usd?Number(d.quote_usd):null,notes:d.notes||''};
    // Let the database trigger recompute stage-based reminders unless explicitly supplied.
-   if(d.stage!==p.stage && !d.next_follow_up)changes.next_follow_up=null;
+   if(d.stage!==p.stage && (!d.next_follow_up || d.next_follow_up===p.next_follow_up))changes.next_follow_up=null;
    if(changes.quote_usd!==null&&(!Number.isFinite(changes.quote_usd)||changes.quote_usd<0)){message('Invalid quote amount.');return;}
    save.disabled=true;
    try{
