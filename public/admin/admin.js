@@ -11,10 +11,10 @@ let token='',lastSent=0,session=null,refreshing=null,epoch=0,recovery=false;
 const storageKey='ts-crm-session-v2';
 const store=()=>{try{sessionStorage.setItem(storageKey,JSON.stringify(session));}catch{}};
 function adopt(data){if(!data.access_token||!data.refresh_token)throw Error('Invalid session');session={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Number(data.expires_at)||Math.floor(Date.now()/1000)+Number(data.expires_in||3600)};token=session.access_token;}
-async function refresh(){if(!session)throw Error('No session');if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const d=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});if(generation!==epoch)throw Error('Signed out');adopt(d);if(!recovery)store();}catch(e){if(generation===epoch&&[400,401,403].includes(e.status)){clearSession();message('Session expired. Please sign in again.');}throw e;}finally{refreshing=null;}})();return refreshing;}
+async function refresh(){if(!session)throw Error('No session');if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const d=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});if(generation!==epoch)throw Error('Signed out');adopt(d);if(!recovery)store();}catch(e){if(generation===epoch&&[400,401,403].includes(e.status)){clearSession();message('Session expired. Please sign in again.');}throw e;}finally{if(generation===epoch)refreshing=null;}})();return refreshing;}
 function message(value){status.textContent=value;}
 function element(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
-function clearSession(){epoch++;session=null;token='';recovery=false;prospectsCache=[];founderDirectory=[];document.querySelector('#prospect-summary').replaceChildren();document.querySelector('#prospect-search').value='';document.querySelector('#csv-file').value='';document.querySelector('#prospect-add').reset();document.querySelector('#password-login').reset();document.querySelector('#password-setup h2').textContent='Set or change password';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
+function clearSession(){epoch++;refreshing=null;session=null;token='';recovery=false;prospectsCache=[];founderDirectory=[];document.querySelector('#prospect-summary').replaceChildren();document.querySelector('#prospect-search').value='';document.querySelector('#csv-file').value='';document.querySelector('#prospect-add').reset();document.querySelector('#password-login').reset();document.querySelector('#password-setup h2').textContent='Set or change password';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
 function configReady(){return typeof cfg.url==='string'&&cfg.url.startsWith('https://')&&typeof cfg.key==='string'&&cfg.key.length>10;}
 async function api(path,options={}){
  if(!configReady())throw Error('Site configuration is unavailable.');
@@ -87,9 +87,9 @@ requestForm.addEventListener('submit',async event=>{
  }finally{requestButton.disabled=false;}
 });
 async function enter(data){
- adopt(data);message('Verifying founder access…');
- try{await loadLeads();store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#crm-workspace').hidden=false;document.querySelector('#password-setup').hidden=true;}
- catch(e){clearSession();throw e;}
+ adopt(data);const generation=epoch;message('Verifying founder access…');
+ try{await loadLeads();if(generation!==epoch||!token)throw Error('Session changed');store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#crm-workspace').hidden=false;document.querySelector('#password-setup').hidden=true;}
+ catch(e){if(generation===epoch)clearSession();throw e;}
 }
 logout.addEventListener('click',async()=>{
  const old=token;clearSession();
@@ -109,7 +109,7 @@ async function handleMagicLink(){
 }
 const passwordForm=document.querySelector('#password-login');
 passwordForm.addEventListener('submit',async e=>{
- e.preventDefault();const button=passwordForm.querySelector('button');button.disabled=true;
+ e.preventDefault();const button=passwordForm.querySelector('[type=submit]');button.disabled=true;
  message('Signing in…');try{const d=Object.fromEntries(new FormData(passwordForm));await enter(await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:d.email.trim().toLowerCase(),password:d.password})}));}
  catch(e){message(e.status===429?'Too many attempts. Wait before trying again.':'Sign-in failed. Check credentials or use your email link.');}
  finally{passwordForm.reset();button.disabled=false;}
@@ -126,7 +126,7 @@ recoveryForm.addEventListener('submit',async e=>{
 const setup=document.querySelector('#password-setup');
 setup.addEventListener('submit',async e=>{
  e.preventDefault();if(!token)return;const d=Object.fromEntries(new FormData(setup));if(d.password!==d.confirm||d.password.length<12){message('Use matching passwords of at least 12 characters.');return;}
- const button=setup.querySelector('button');button.disabled=true;
+ const button=setup.querySelector('[type=submit]');button.disabled=true;
  try{if(session.expires_at*1000-Date.now()<90000)await refresh();const members=await api('/rest/v1/founders?select=user_id&limit=1');if(!members.length)throw Error('Not authorized');await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:d.password})});if(recovery){const old=token;clearSession();try{await api('/auth/v1/logout?scope=global',{method:'POST',headers:{Authorization:'Bearer '+old}});message('Password reset. Sign in with your new password.');}catch{message('Password reset. Other sessions could not be revoked; sign in again.');}}else message('Password saved. You can use password sign-in next time.');}
  catch{message('Password update failed. A fresh email sign-in may be required.');}
  finally{setup.reset();button.disabled=false;}
@@ -192,7 +192,7 @@ function renderProspects(){
   if(p.contact_channel)a.append(element('p','Business contact: '+p.contact_channel));
   if(p.observed_issue)a.append(element('p','Observed: '+p.observed_issue));
   const f=element('form','');
-  f.append(optionSelect('stage',pipelineStages,p.stage));
+  f.append(optionSelect('stage',p.stage==='Do not contact'?['Do not contact']:pipelineStages,p.stage));if(p.stage==='Do not contact')a.append(element('p','Do not contact — outreach is prohibited.'));
   const owner=element('label','Assigned founder'),picker=document.createElement('select');picker.name='owner_id';const none=element('option','Unassigned');none.value='';picker.append(none);for(const member of founderDirectory){const opt=element('option',member.display_name);opt.value=member.user_id;picker.append(opt);}if(p.owner_id&&!founderDirectory.some(m=>m.user_id===p.owner_id)){const opt=element('option','Existing founder');opt.value=p.owner_id;picker.append(opt);}picker.value=p.owner_id||'';owner.append(picker);f.append(owner);
   f.append(field('score',p.score,'number'));addScorecard(f,p.score);
   f.append(field('last_contact',p.last_contact,'date'));
