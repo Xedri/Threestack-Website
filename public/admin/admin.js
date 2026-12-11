@@ -14,7 +14,7 @@ function adopt(data){if(!data.access_token||!data.refresh_token)throw Error('Inv
 async function refresh(){if(!session)throw Error('No session');if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const d=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});if(generation!==epoch)throw Error('Signed out');adopt(d);if(!recovery)store();}catch(e){if(generation===epoch&&[400,401,403].includes(e.status)){clearSession();message('Session expired. Please sign in again.');}throw e;}finally{refreshing=null;}})();return refreshing;}
 function message(value){status.textContent=value;}
 function element(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
-function clearSession(){epoch++;session=null;token='';recovery=false;prospectsCache=[];document.querySelector('#prospect-add').reset();document.querySelector('#password-login').reset();document.querySelector('#password-setup h2').textContent='Set or change password';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
+function clearSession(){epoch++;session=null;token='';recovery=false;prospectsCache=[];document.querySelector('#prospect-summary').replaceChildren();document.querySelector('#prospect-search').value='';document.querySelector('#csv-file').value='';document.querySelector('#prospect-add').reset();document.querySelector('#password-login').reset();document.querySelector('#password-setup h2').textContent='Set or change password';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
 function configReady(){return typeof cfg.url==='string'&&cfg.url.startsWith('https://')&&typeof cfg.key==='string'&&cfg.key.length>10;}
 async function api(path,options={}){
  if(!configReady())throw Error('Site configuration is unavailable.');
@@ -24,7 +24,7 @@ async function api(path,options={}){
  const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(generation!==epoch)throw Error('Session changed');
  if(!res.ok){const e=Error('Request failed ('+res.status+').');e.status=res.status;throw e;}
- const result=res.status===204?null:await res.json();if(generation!==epoch)throw Error('Session changed');return result;
+ const raw=await res.text();const result=raw?JSON.parse(raw):null;if(generation!==epoch)throw Error('Session changed');return result;
 }
 async function loadLeads(){
   // The actual authorization boundary is Supabase RLS; no public role can read these tables.
@@ -158,9 +158,10 @@ function renderProspects(){
  if(prospectFilter.value==='due')show=due;
  else if(prospectFilter.value==='active')show=active;
  else if(prospectFilter.value==='won')show=won;
+ const q=document.querySelector('#prospect-search').value.trim().toLowerCase();show=show.filter(p=>[p.business,p.city,p.niche,p.stage,p.contact_channel].join(' ').toLowerCase().includes(q));renderSummary(show);
  if(show.length===0){prospectList.append(element('p','No matching prospects yet. Add a clinic above to begin.'));return;}
  for(const p of show){
-  const a=element('article','');
+  const a=element('article','');a.id='prospect-'+p.id;a.hidden=true;
   const isDue=!closedStage(p.stage)&&p.next_follow_up&&p.next_follow_up<=now;
   if(isDue)a.classList.add('due');
   a.append(element('h3',(isDue?'⏰ Follow up: ':'')+p.business+' — '+p.stage));
@@ -170,7 +171,7 @@ function renderProspects(){
   if(p.observed_issue)a.append(element('p','Observed: '+p.observed_issue));
   const f=element('form','');
   f.append(optionSelect('stage',pipelineStages,p.stage));
-  f.append(field('score',p.score,'number'));
+  f.append(field('score',p.score,'number'));addScorecard(f,p.score);
   f.append(field('last_contact',p.last_contact,'date'));
   f.append(field('next_follow_up',p.next_follow_up,'date'));
   f.append(field('quote_usd',p.quote_usd,'number'));
@@ -212,10 +213,11 @@ prospectForm.addEventListener('submit',async e=>{
   data.business=data.business.trim();data.score=Number(data.score);
   if(!data.business||!Number.isInteger(data.score)||data.score<0||data.score>100)throw Error('Invalid prospect');
   if(data.website&& !/^https:\/\//i.test(data.website))throw Error('Use an HTTPS website URL');
+  if(prospectsCache.some(p=>duplicateKey(p)===duplicateKey(data)))throw Error('Duplicate business and city');
   const created=await api('/rest/v1/prospects?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(data)});
   if(!Array.isArray(created)||created.length!==1)throw Error('Not created');
   prospectForm.reset();await loadProspects();message('Outbound prospect saved.');
- }catch(error){message(error.message==='Use an HTTPS website URL'?'Enter a valid HTTPS business website URL.':'Unable to add prospect. Check details or permissions.');}
+ }catch(error){message(error.message==='Duplicate business and city'?'A matching business and city already exists.':error.message==='Use an HTTPS website URL'?'Enter a valid HTTPS business website URL.':'Unable to add prospect. Check details or permissions.');}
  finally{button.disabled=false;}
 });
 prospectFilter.addEventListener('change',renderProspects);
@@ -223,5 +225,28 @@ document.querySelector('#prospect-refresh').addEventListener('click',async()=>{
  if(!token)return;
  try{await loadProspects();message('Prospect tracker refreshed.');}catch{message('Unable to refresh tracker.');}
 });
+
+
+const duplicateKey=p=>[p.business,p.city].map(v=>String(v||'').trim().toLowerCase().replace(/\s+/g,' ')).join('|');
+function addScorecard(form,initial){
+ const d=element('details','');d.className='scorecard';d.append(element('summary','Qualification scorecard (optional calculator)'));
+ const fields=[['Website need',30],['Appointment friction',25],['Business activity',20],['Decision-maker access',15],['Commercial fit',10]];
+ const inputs=fields.map(([name,max])=>{const l=element('label',name+' / '+max);const i=document.createElement('input');i.type='number';i.min=0;i.max=max;i.step=1;i.value=0;l.append(i);d.append(l);return i;});
+ const b=element('button','Apply calculated score');b.type='button';b.className='btn btn-ghost';b.onclick=()=>{if(inputs.every(i=>i.checkValidity()&&i.value!=='')){form.elements.score.value=inputs.reduce((n,i)=>n+Number(i.value),0);message('Score calculated. Save the prospect to retain the total.');}else message('Check scorecard limits.');};d.append(b,element('p','Only the total is saved; component values are not stored.'));form.append(d);
+}
+function renderSummary(rows){
+ const root=document.querySelector('#prospect-summary');root.replaceChildren();
+ const open=p=>{const a=document.getElementById('prospect-'+p.id);if(a){a.hidden=false;a.scrollIntoView({block:'start'});a.querySelector('select')?.focus();}};
+ if(document.querySelector('#prospect-view').value==='kanban'){
+ const board=element('div','');board.className='crm-board';
+ for(const stage of pipelineStages){const col=element('section','');col.className='crm-column';const items=rows.filter(p=>p.stage===stage);col.append(element('h3',stage+' ('+items.length+')'));for(const p of items){const a=element('article','');a.append(element('strong',p.business),element('p','Score '+p.score+'/100'));const b=element('button','Open / move');b.className='btn btn-ghost';b.onclick=()=>open(p);a.append(b);col.append(a);}board.append(col);}root.append(board);
+ }else{const wrap=element('div','');wrap.className='crm-table-wrap';const table=element('table','');const head=table.createTHead().insertRow();for(const t of ['Business','City','Stage','Score','Follow-up','Action'])head.append(element('th',t));const body=table.createTBody();for(const p of rows){const r=body.insertRow();for(const v of [p.business,p.city,p.stage,p.score,p.next_follow_up||'—'])r.insertCell().textContent=v;const b=element('button','Edit');b.className='btn btn-ghost';b.onclick=()=>open(p);r.insertCell().append(b);}wrap.append(table);root.append(wrap);}
+}
+const csvCols=['business','niche','city','website','contact_channel','observed_issue','score','stage'];
+function parseCsv(text){let rows=[],row=[],v='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){v+='"';i++;}else if(c==='"')quoted=false;else v+=c;}else if(c==='"'&&v==='')quoted=true;else if(c===','){row.push(v);v='';}else if(c==='\n'){row.push(v.replace(/\r$/,''));rows.push(row);row=[];v='';}else v+=c;}if(quoted)throw Error('Unclosed CSV quote');if(v||row.length){row.push(v.replace(/\r$/,''));rows.push(row);}return rows.filter(r=>r.some(Boolean));}
+function csvCell(v){let t=String(v??'');if(/^[\s]*[=+@-]/.test(t)||/^[\t\r]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"';}
+document.querySelector('#csv-export').onclick=()=>{if(!token||recovery)return;const blob=new Blob([csvCols.join(',')+'\r\n'+prospectsCache.map(p=>csvCols.map(k=>csvCell(p[k])).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='threestack-prospects.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+document.querySelector('#csv-import').onclick=async()=>{if(!token||recovery)return;const b=document.querySelector('#csv-import'),file=document.querySelector('#csv-file').files[0];if(!file||file.size>500000){message('Choose a CSV under 500 KB.');return;}b.disabled=true;const generation=epoch;try{const rows=parseCsv((await file.text()).replace(/^\uFEFF/,''));const headers=rows.shift()||[];if(!headers.includes('business')||headers.some(k=>!csvCols.includes(k))||new Set(headers).size!==headers.length||rows.length>100)throw Error('Invalid CSV headers or more than 100 rows');await loadProspects();const seen=new Set(prospectsCache.map(duplicateKey));let batch=[],skipped=0;for(const row of rows){if(row.length!==headers.length)throw Error('CSV column count mismatch');const d=Object.fromEntries(headers.map((k,i)=>[k,row[i].trim()]));d.score=Number(d.score||0);d.stage=d.stage||'Researching';if(!d.business||d.business.length<2||d.business.length>150||!Number.isInteger(d.score)||d.score<0||d.score>100||!pipelineStages.includes(d.stage)||(d.website&&!/^https:\/\//i.test(d.website)))throw Error('Invalid business, score, stage or website');if(seen.has(duplicateKey(d))){skipped++;continue;}seen.add(duplicateKey(d));batch.push(d);}if(!batch.length){message('No new rows; '+skipped+' duplicates skipped.');return;}if(generation!==epoch||!confirm('Import '+batch.length+' prospects and skip '+skipped+' duplicates?'))return;await api('/rest/v1/prospects',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify(batch)});await loadProspects();message('Imported '+batch.length+' prospects; skipped '+skipped+'.');}catch(e){message('Import failed: '+e.message);}finally{b.disabled=false;}};
+document.querySelector('#prospect-search').oninput=renderProspects;document.querySelector('#prospect-view').onchange=renderProspects;document.querySelector('#nav-kanban').onclick=()=>{document.querySelector('#prospect-view').value='kanban';renderProspects();document.querySelector('#tracker-heading').scrollIntoView();};addScorecard(prospectForm,0);
 
 if(!configReady()){requestButton.disabled=true;message('CRM authentication is not configured.');}else{handleMagicLink();}
