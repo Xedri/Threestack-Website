@@ -105,13 +105,13 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <p class="hint">Only accounts authorized by ThreeStack can access customer inquiries. The email link is single-use and expires automatically. Open it in the same browser.</p>
 </section>
 <button id="logout" class="btn btn-ghost" type="button" hidden>Sign out</button>
-<form id="password-setup" class="auth-panel" hidden>
+<div id="recovery-slot"><form id="password-setup" class="auth-panel" hidden>
 <h2>Set or change password</h2>
 <label>New password<span class="password-wrap"><input type="password" name="password" minlength="12" autocomplete="new-password" required><button type="button" class="password-eye" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18" hidden/></svg></button></span></label>
 <label>Confirm password<span class="password-wrap"><input type="password" name="confirm" minlength="12" autocomplete="new-password" required><button type="button" class="password-eye" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18" hidden/></svg></button></span></label>
 <button class="btn btn-primary" type="submit">Save password</button>
 <p class="hint">Use a unique password. Sign out when using a shared device.</p>
-</form>
+</form></div>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="crm-workspace" hidden>
 <nav class="crm-nav" aria-label="Workspace navigation"><p class="crm-eyebrow">THREESTACK AGENCY</p><p class="workspace-label">Sales workspace</p><button type="button" data-page="overview">Overview</button><button type="button" data-page="contacts">Contacts</button><button type="button" data-page="pipeline" id="nav-kanban">Opportunities</button><button type="button" data-page="tasks">Follow-ups</button><button type="button" data-page="inquiries">Website inquiries</button><button type="button" data-page="automation">Automations</button><button type="button" data-page="settings">Settings</button></nav><div class="app-top"><div><p class="crm-eyebrow">AGENCY / WORKSPACE</p><h2 id="page-title">Overview</h2></div><button type="button" class="btn btn-primary" data-page="add">+ Add prospect</button></div><section data-panel="overview">
@@ -144,14 +144,14 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <button type="button" id="prospect-refresh" class="btn btn-ghost">Refresh tracker</button>
 </div>
 <div class="crm-toolbar"><button type="button" class="btn btn-ghost" id="csv-export">Export loaded prospects CSV</button><label>Import CSV (up to 100 rows)<input type="file" id="csv-file" accept=".csv,text/csv"></label><button type="button" class="btn btn-ghost" id="csv-import">Review and import</button></div><p class="hint">CSV columns: business, niche, city, website, contact_channel, observed_issue, score, stage. Existing business + city matches are skipped.</p><div id="prospect-summary"></div><div id="prospects" aria-label="Outbound sales prospects"></div>
-</section><section data-panel="inquiries"><h2 id="inquiry-heading">Incoming website inquiries</h2>
+</section><section data-panel="settings" id="settings-panel" hidden><h2>Account security</h2><p class="hint">Manage your founder password here.</p></section><section data-panel="inquiries"><h2 id="inquiry-heading">Incoming website inquiries</h2>
 <p class="crm-subtle">These leads came through your website contact form; keep them separate from outbound research.</p>
 <section id="leads" aria-label="Customer inquiries"></section></section>
 </section>
 </main>
 <script src="../js/config.js"></script>
-<script defer src="admin.js?v=3.2"></script>
+<script defer src="admin.js?v=3.3"></script>
 <script src="password-visibility.js" defer></script>
-<script defer src="workspace.js"></script>
+<script defer src="workspace.js?v=3.3"></script>
 </body>
 </html>
