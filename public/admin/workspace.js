@@ -162,7 +162,7 @@ async function loadInbox(){
  for(const p of prospectsCache.filter(p=>!closedStage(p.stage))){const o=element('option',p.business);o.value=p.id;pick.append(o);}
  const label=element('label','Prospect');label.append(pick);
  const email=field('recipient','','email',254),subject=field('subject','','text',300),body=field('message','','textarea',20000);
- const note=element('p','Draft only. No email will be sent or saved. Dispatch integration is pending.');
+ const note=element('p','Create a conversation record with permission evidence. Subject and message remain unsaved drafts. No email will be sent.');
  const permission=element('label','');const check=document.createElement('input');check.type='checkbox';permission.append(check,document.createTextNode(' I have verified permission to contact this recipient.'));
  const evidence=field('permission_evidence','','textarea',2000);
  const preview=element('button','Preview draft');preview.type='button';preview.className='btn btn-ghost';
@@ -171,7 +171,9 @@ async function loadInbox(){
  form.onsubmit=e=>e.preventDefault();form.oninput=()=>output.replaceChildren();
  pick.onchange=()=>{const p=prospectsCache.find(p=>p.id===pick.value);const contact=p?.contact_channel||'';email.querySelector('input').value=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)?contact:'';check.checked=false;evidence.querySelector('textarea').value='';output.replaceChildren();};
  const send=element('button','Send email — locked');send.type='button';send.disabled=true;send.className='btn btn-primary';
- form.append(label,email,subject,body,permission,evidence,note,preview,send,output);compose.append(form);root.append(compose);
+ const create=element('button','Create conversation');create.type='button';create.className='btn btn-ghost';
+ create.onclick=async()=>{if(!current())return;const p=prospectsCache.find(p=>p.id===pick.value),to=email.querySelector('input'),ev=evidence.querySelector('textarea');if(!p||closedStage(p.stage)||!to.value.trim()||!to.checkValidity()||!check.checked||!ev.value.trim()){output.textContent='Select an eligible prospect, enter a valid email and confirm permission with evidence.';return;}create.disabled=true;try{if(session&&session.expires_at*1000-Date.now()<90000)await refresh();if(!current())return;const result=await api('/functions/v1/crm-founder',{method:'POST',body:JSON.stringify({action:'create-conversation',prospect_id:p.id,recipient_email:to.value.trim(),permission_confirmed:true,permission_evidence:ev.value.trim()})});if(!current())return;if(result?.ok!==true)throw Error('Not created');output.textContent='Conversation created. No email sent. Refresh inbox to view it; copy your draft first if needed.'; }catch(e){if(current())output.textContent=e.status===409?'Conversation blocked or already exists. Refresh inbox to check.':'Unable to confirm creation. Refresh inbox before retrying.';}finally{create.disabled=false;}};
+ form.append(label,email,subject,body,permission,evidence,note,preview,create,send,output);compose.append(form);root.append(compose);
  const search=document.createElement('input');search.placeholder='Search business or email';search.setAttribute('aria-label','Search conversations');root.append(search);
  const list=element('div','');root.append(list);
  let threadSeq=0;
