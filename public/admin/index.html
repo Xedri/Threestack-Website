@@ -82,7 +82,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 .pipeline-track{height:8px;background:#0a1220;border-radius:10px;overflow:hidden}.pipeline-fill{height:100%;background:#83dce6;border-radius:10px}
 .crm-glass .crm-board{padding-bottom:16px}.crm-glass .crm-column{min-width:240px}.crm-glass .crm-table-wrap{background:rgba(25,38,59,.72);border:1px solid #40516a;border-radius:14px}
 @media(max-width:850px){.crm-glass #crm-workspace:not([hidden]){display:block}.crm-glass #crm-workspace>.crm-nav{position:static;display:flex;flex-direction:row;overflow:auto;flex-wrap:nowrap;margin-bottom:16px}.crm-glass .crm-nav button{width:auto;white-space:nowrap}.crm-glass .crm-nav p{display:none}.crm-glass:has(#crm-workspace:not([hidden])) main{padding:12px}.app-top{margin-bottom:16px}}
-.crm-glass #settings-panel .auth-panel{margin:16px 0;max-width:520px}.crm-glass #status:not(:empty){position:sticky;top:0;z-index:20}.crm-glass .crm-toolbar>*{min-width:0;max-width:100%}.crm-glass .crm-nav{min-width:0}.crm-glass .eye-slash[hidden]{display:none!important}@media(max-width:480px){.app-top{flex-wrap:wrap}.pipeline-meter{grid-template-columns:100px minmax(0,1fr) 25px}.crm-glass .crm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}.history-panel{margin-top:20px;border-top:1px solid #52647e;padding-top:16px}.history-panel summary{cursor:pointer;font-weight:700}.history-entry{border-left:2px solid #83dce6;padding:10px 14px;margin:12px 0;background:rgba(5,12,24,.35);border-radius:6px}.history-entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}.history-panel form{margin-top:12px}</style>
+.crm-glass #settings-panel .auth-panel{margin:16px 0;max-width:520px}.crm-glass #status:not(:empty){position:sticky;top:0;z-index:20}.crm-glass .crm-toolbar>*{min-width:0;max-width:100%}.crm-glass .crm-nav{min-width:0}.crm-glass .eye-slash[hidden]{display:none!important}@media(max-width:480px){.app-top{flex-wrap:wrap}.pipeline-meter{grid-template-columns:100px minmax(0,1fr) 25px}.crm-glass .crm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}.history-panel{margin-top:20px;border-top:1px solid #52647e;padding-top:16px}.history-panel summary{cursor:pointer;font-weight:700}.history-entry{border-left:2px solid #83dce6;padding:10px 14px;margin:12px 0;background:rgba(5,12,24,.35);border-radius:6px}.history-entry p{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}.history-panel form{margin-top:12px}.agency-task-form{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}.agency-task-form label:has(textarea){grid-column:1/-1}</style>
 </head>
 <body class="crm-glass">
 <main>
@@ -114,7 +114,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 </form></div>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="crm-workspace" hidden>
-<nav class="crm-nav" aria-label="Workspace navigation"><p class="crm-eyebrow">THREESTACK AGENCY</p><p class="workspace-label">Sales workspace</p><button type="button" data-page="overview">Overview</button><button type="button" data-page="contacts">Contacts</button><button type="button" data-page="pipeline" id="nav-kanban">Opportunities</button><button type="button" data-page="tasks">Follow-ups</button><button type="button" data-page="inquiries">Website inquiries</button><button type="button" data-page="automation">Automations</button><button type="button" data-page="settings">Settings</button></nav><div class="app-top"><div><p class="crm-eyebrow">AGENCY / WORKSPACE</p><h2 id="page-title">Overview</h2></div><button type="button" class="btn btn-primary" data-page="add">+ Add prospect</button></div><section data-panel="overview">
+<nav class="crm-nav" aria-label="Workspace navigation"><p class="crm-eyebrow">THREESTACK AGENCY</p><p class="workspace-label">Sales workspace</p><button type="button" data-page="overview">Overview</button><button type="button" data-page="contacts">Contacts</button><button type="button" data-page="pipeline" id="nav-kanban">Opportunities</button><button type="button" data-page="tasks">Follow-ups</button><button type="button" data-page="teamtasks">Tasks</button><button type="button" data-page="inquiries">Website inquiries</button><button type="button" data-page="automation">Automations</button><button type="button" data-page="settings">Settings</button></nav><div class="app-top"><div><p class="crm-eyebrow">AGENCY / WORKSPACE</p><h2 id="page-title">Overview</h2></div><button type="button" class="btn btn-primary" data-page="add">+ Add prospect</button></div><section data-panel="overview">
 <div class="crm-stats" id="crm-stats" aria-live="polite"></div>
 <div id="overview-pipeline"></div><div id="overview-due"></div></section><div class="crm-panels">
 <section class="crm-panel" data-panel="add" aria-label="Add prospect">
@@ -144,7 +144,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <button type="button" id="prospect-refresh" class="btn btn-ghost">Refresh tracker</button>
 </div>
 <div class="crm-toolbar"><button type="button" class="btn btn-ghost" id="csv-export">Export loaded prospects CSV</button><label>Import CSV (up to 100 rows)<input type="file" id="csv-file" accept=".csv,text/csv"></label><button type="button" class="btn btn-ghost" id="csv-import">Review and import</button></div><p class="hint">CSV columns: business, niche, city, website, contact_channel, observed_issue, score, stage. Existing business + city matches are skipped.</p><div id="prospect-summary"></div><div id="prospects" aria-label="Outbound sales prospects"></div>
-</section><section data-panel="settings" id="settings-panel" hidden><h2>Account security</h2><p class="hint">Manage your founder password here.</p></section><section data-panel="inquiries"><h2 id="inquiry-heading">Incoming website inquiries</h2>
+</section><section data-panel="teamtasks" hidden><h2>Team task manager</h2><p class="hint">Independent tasks and deadlines. Prospect follow-ups remain in Follow-ups.</p><div id="agency-task-content"></div></section><section data-panel="settings" id="settings-panel" hidden><h2>Account security</h2><p class="hint">Manage your founder password here.</p></section><section data-panel="inquiries"><h2 id="inquiry-heading">Incoming website inquiries</h2>
 <p class="crm-subtle">These leads came through your website contact form; keep them separate from outbound research.</p>
 <section id="leads" aria-label="Customer inquiries"></section></section>
 </section>
@@ -152,6 +152,6 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <script src="../js/config.js"></script>
 <script defer src="admin.js?v=3.6"></script>
 <script src="password-visibility.js" defer></script>
-<script defer src="workspace.js?v=3.4"></script>
+<script defer src="workspace.js?v=3.7"></script>
 </body>
 </html>
