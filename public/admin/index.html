@@ -17,7 +17,7 @@ article form{display:grid;gap:10px;max-width:550px}article form label{margin:0}
 button{margin:8px 8px 8px 0;min-height:44px}
 button:disabled{opacity:.55;cursor:not-allowed}
 .hint{color:#a4b0c8;font-size:.92rem;line-height:1.55}
-#status{min-height:1.5em;overflow-wrap:anywhere}
+#status{min-height:1.5em;overflow-wrap:anywhere}.crm-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}.crm-panel{border:1px solid #526078;border-radius:14px;padding:18px;background:#0d1322}.crm-panel form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}.crm-panel label{margin:4px 0}.crm-panel h2{margin-top:0}.crm-panel textarea{min-height:80px}.crm-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:10px 0}.crm-toolbar label{min-width:160px}.crm-stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.crm-stats span{background:#152036;border:1px solid #526078;border-radius:9px;padding:10px}.due{border-color:#eab308}.crm-subtle{color:#a4b0c8;font-size:.9rem}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -37,6 +37,40 @@ button:disabled{opacity:.55;cursor:not-allowed}
 </section>
 <button id="logout" class="btn btn-ghost" type="button" hidden>Sign out</button>
 <p id="status" role="status" aria-live="polite"></p>
+<section id="crm-workspace" hidden>
+<h2>Sales workspace</h2>
+<div class="crm-stats" id="crm-stats" aria-live="polite"></div>
+<div class="crm-panels">
+<section class="crm-panel" aria-label="Add prospect">
+<h2>Add outbound prospect</h2>
+<form id="prospect-add">
+<label>Business name * <input name="business" maxlength="150" required></label>
+<label>Industry <input name="niche" maxlength="100" value="Dental clinic"></label>
+<label>City <input name="city" maxlength="100"></label>
+<label>Business website <input name="website" maxlength="600" placeholder="https://"></label>
+<label>Public business contact <input name="contact_channel" maxlength="500" placeholder="Official Facebook or business email"></label>
+<label>Website observation <textarea name="observed_issue" maxlength="1000" placeholder="Verified, specific observation"></textarea></label>
+<label>Qualification score (0–100) <input name="score" type="number" min="0" max="100" value="0" required></label>
+<label>Pipeline stage <select name="stage"><option>Researching</option><option>Contacted</option><option>Replied</option><option>Qualified</option><option>Proposal sent</option><option>Negotiation</option><option>Won</option><option>Lost</option><option>Do not contact</option></select></label>
+<button class="btn btn-primary" type="submit">Add prospect</button>
+</form>
+<p class="crm-subtle">Add only publicly relevant business details. Do not copy patient data or scrape personal contact information.</p>
+</section>
+<section class="crm-panel" aria-label="Follow-up automations">
+<h2>Follow-up automations</h2>
+<p>Automatically suggests next contact after stage changes: Contacted → 3 days; Replied or Qualified → 2 days; Proposal sent → 3 days; Negotiation → 2 days.</p>
+<p>Won, Lost and Do not contact clear the reminder. Due and overdue items appear below each time you open or refresh the dashboard.</p>
+<p class="crm-subtle">No automatic messages are sent. Founders review every outreach message manually.</p>
+</section></div>
+<h2>Outbound prospect tracker</h2>
+<div class="crm-toolbar">
+<label>Filter prospects <select id="prospect-filter"><option value="all">All stages</option><option value="due">Due or overdue</option><option value="active">Active pipeline</option><option value="won">Won</option></select></label>
+<button type="button" id="prospect-refresh" class="btn btn-ghost">Refresh tracker</button>
+</div>
+<div id="prospects" aria-label="Outbound sales prospects"></div>
+<h2>Incoming website inquiries</h2>
+<p class="crm-subtle">These leads came through your website contact form; keep them separate from outbound research.</p>
+</section>
 <section id="leads" aria-label="Customer inquiries"></section>
 </main>
 <script src="../js/config.js"></script>
