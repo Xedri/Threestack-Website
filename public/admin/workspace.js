@@ -52,3 +52,29 @@ async function loadDelivery(mode){
  for(const t of rows){const a=element('article','');a.append(element('h3',t.title||t.reference),element('p',[t.client_name||projects.find(p=>p.id===t.project_id)?.title,t.kind,t.status,t.amount==null?'':t.currency+' '+t.amount,t.due_date?'Due '+t.due_date:''].filter(Boolean).join(' · ')));const edit=element('details','');edit.append(element('summary','Edit record'),formFor(t));a.append(edit);root.append(a);}
  }catch{if(seq===deliverySeq&&!workspace.hidden)root.textContent='Unable to load records. Reopen this page to retry.';}
 }
+
+document.querySelector('#export-business-data').addEventListener('click',async()=>{
+ if(!token||recovery||workspace.hidden)return;
+ if(!confirm('Download confidential business records to this device? Store the file securely.'))return;
+ const button=document.querySelector('#export-business-data'),generation=epoch;button.disabled=true;
+ const tables=['leads','prospects','founder_directory','prospect_activity','prospect_communications','agency_tasks','agency_projects','agency_onboarding','agency_billing'];
+ try{
+ const data={format:'threestack-business-export-v1',exported_at:new Date().toISOString(),tables:{}};
+ for(const table of tables){
+ const key=table==='founder_directory'?'user_id':'id';let cursor=null;const rows=[];
+ while(true){
+ if(generation!==epoch||!token)throw Error('Session changed');
+ const batch=await api('/rest/v1/'+table+'?select=*&order='+key+'.asc&limit=500'+(cursor?'&'+key+'=gt.'+encodeURIComponent(cursor):''));
+ if(!Array.isArray(batch))throw Error('Invalid export response');
+ if(!batch.length)break;
+ const next=batch[batch.length-1][key];if(!next||next===cursor)throw Error('Pagination failed');
+ rows.push(...batch);cursor=next;
+ if(rows.length>100000)throw Error('Export safety limit reached');
+ }
+ data.tables[table]=rows;
+ message('Exported '+table+' ('+rows.length+' records)…');
+ }
+ if(generation!==epoch||!token)throw Error('Session changed');
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='threestack-business-'+dateToday()+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Business export prepared. Keep the downloaded file confidential.');
+ }catch{if(generation===epoch)message('Export failed. No partial file was downloaded.');}finally{button.disabled=false;}
+});
