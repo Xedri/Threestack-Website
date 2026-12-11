@@ -80,7 +80,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
 <button class="btn btn-primary" type="submit">Sign in with password</button>
 </form>
-<p class="hint">Forgot your password? Request a sign-in link above, then set a new password after signing in.</p>
+<details><summary>Forgot your password?</summary><form id="recovery-form"><label>Founder email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><button class="btn btn-ghost" type="submit">Send password reset link</button><p class="hint">Open the email link to choose a new password.</p></form></details>
 <p class="hint">Only accounts authorized by ThreeStack can access customer inquiries. The email link is single-use and expires automatically. Open it in the same browser.</p>
 </section>
 <button id="logout" class="btn btn-ghost" type="button" hidden>Sign out</button>
@@ -129,6 +129,6 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <section id="leads" aria-label="Customer inquiries"></section>
 </main>
 <script src="../js/config.js"></script>
-<script defer src="admin.js"></script>
+<script defer src="admin.js?v=3.1"></script>
 </body>
 </html>
