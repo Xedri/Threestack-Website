@@ -61,7 +61,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 .crm-glass :focus-visible{outline:3px solid #a5f3fc;outline-offset:3px}
 @media(max-width:760px){.crm-glass .crm-panels{grid-template-columns:1fr}.crm-glass .crm-private{font-size:11px}.crm-glass .crm-intro{margin-top:24px}.crm-glass .crm-toolbar label{width:100%}}
 @media(prefers-reduced-motion:reduce){.crm-glass *{animation:none!important;transition:none!important}}
-</style>
+.crm-nav{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #52647e;border-radius:16px;background:#172338}.crm-nav a,.crm-nav button{padding:8px;text-align:left;color:#a5f3fc;background:none;border:0;font:inherit;text-decoration:none}.crm-nav a:hover,.crm-nav button:hover{background:#263d52}.crm-table-wrap,.crm-board{overflow-x:auto}.crm-table-wrap table{width:100%;border-collapse:collapse;font-size:14px}.crm-table-wrap td,.crm-table-wrap th{padding:12px;text-align:left;border-bottom:1px solid #52647e}.crm-board{display:flex;gap:12px;align-items:flex-start}.crm-column{min-width:220px;max-width:260px;padding:12px;background:#172338;border:1px solid #52647e;border-radius:14px}.crm-column article{padding:12px;margin:8px 0}.crm-glass #prospects article{scroll-margin-top:20px}.scorecard{grid-column:1/-1;border:1px solid #52647e;padding:12px;border-radius:12px}.scorecard label{display:inline-block;width: min(100%,180px);margin:8px}.crm-glass #crm-workspace{position:relative}@media(min-width:1000px){.crm-glass #crm-workspace{padding-left:190px}.crm-nav{position:absolute;left:0;top:0;width:150px}.crm-glass #leads{margin-left:190px}}@media(max-width:999px){.crm-nav{flex-direction:row;flex-wrap:wrap}}</style>
 </head>
 <body class="crm-glass">
 <main>
@@ -93,7 +93,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 </form>
 <p id="status" role="status" aria-live="polite"></p>
 <section id="crm-workspace" hidden>
-<h2>Sales workspace</h2>
+<nav class="crm-nav" aria-label="Workspace navigation"><a href="#crm-stats">Overview</a><a href="#prospect-add">Add prospect</a><a href="#tracker-heading">Prospects</a><button type="button" id="nav-kanban">Pipeline</button><a href="#inquiry-heading">Inquiries</a><a href="#password-setup">Settings</a></nav><h2>Sales workspace</h2>
 <div class="crm-stats" id="crm-stats" aria-live="polite"></div>
 <div class="crm-panels">
 <section class="crm-panel" aria-label="Add prospect">
@@ -117,18 +117,18 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <p>Won, Lost and Do not contact clear the reminder. Due and overdue items appear below each time you open or refresh the dashboard.</p>
 <p class="crm-subtle">No automatic messages are sent. Founders review every outreach message manually.</p>
 </section></div>
-<h2>Outbound prospect tracker</h2>
-<div class="crm-toolbar">
+<h2 id="tracker-heading">Outbound prospect tracker</h2>
+<div class="crm-toolbar"><label>Search prospects<input id="prospect-search" type="search" placeholder="Business, city, industry"></label><label>View<select id="prospect-view"><option value="table">Table</option><option value="kanban">Kanban</option></select></label>
 <label>Filter prospects <select id="prospect-filter"><option value="all">All stages</option><option value="due">Due or overdue</option><option value="active">Active pipeline</option><option value="won">Won</option></select></label>
 <button type="button" id="prospect-refresh" class="btn btn-ghost">Refresh tracker</button>
 </div>
-<div id="prospects" aria-label="Outbound sales prospects"></div>
-<h2>Incoming website inquiries</h2>
+<div class="crm-toolbar"><button type="button" class="btn btn-ghost" id="csv-export">Export loaded prospects CSV</button><label>Import CSV (up to 100 rows)<input type="file" id="csv-file" accept=".csv,text/csv"></label><button type="button" class="btn btn-ghost" id="csv-import">Review and import</button></div><p class="hint">CSV columns: business, niche, city, website, contact_channel, observed_issue, score, stage. Existing business + city matches are skipped.</p><div id="prospect-summary"></div><div id="prospects" aria-label="Outbound sales prospects"></div>
+<h2 id="inquiry-heading">Incoming website inquiries</h2>
 <p class="crm-subtle">These leads came through your website contact form; keep them separate from outbound research.</p>
 </section>
 <section id="leads" aria-label="Customer inquiries"></section>
 </main>
 <script src="../js/config.js"></script>
-<script defer src="admin.js?v=3.1"></script>
+<script defer src="admin.js?v=3.2"></script>
 </body>
 </html>
