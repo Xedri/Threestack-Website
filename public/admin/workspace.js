@@ -157,6 +157,21 @@ async function loadInbox(){
  if(!current())return;
  root.replaceChildren();
  const refresh=element('button','Refresh inbox');refresh.type='button';refresh.className='btn btn-ghost';refresh.onclick=loadInbox;root.append(refresh);
+ const compose=element('details','');compose.append(element('summary','+ Compose initial email'));
+ const form=element('form','');const pick=document.createElement('select');pick.required=true;const blank=element('option','Select a prospect');blank.value='';pick.append(blank);
+ for(const p of prospectsCache.filter(p=>!closedStage(p.stage))){const o=element('option',p.business);o.value=p.id;pick.append(o);}
+ const label=element('label','Prospect');label.append(pick);
+ const email=field('recipient','','email',254),subject=field('subject','','text',300),body=field('message','','textarea',20000);
+ const note=element('p','Draft only. No email will be sent or saved. Dispatch integration is pending.');
+ const permission=element('label','');const check=document.createElement('input');check.type='checkbox';permission.append(check,document.createTextNode(' I have verified permission to contact this recipient.'));
+ const evidence=field('permission_evidence','','textarea',2000);
+ const preview=element('button','Preview draft');preview.type='button';preview.className='btn btn-ghost';
+ const output=element('div','');output.setAttribute('aria-live','polite');
+ preview.onclick=()=>{output.replaceChildren();if(!current())return;const p=prospectsCache.find(p=>p.id===pick.value);const to=email.querySelector('input'),sub=subject.querySelector('input'),msg=body.querySelector('textarea'),ev=evidence.querySelector('textarea');if(!p||!to.value.trim()||!to.checkValidity()||!sub.value.trim()||!msg.value.trim()||!check.checked||!ev.value.trim()){output.textContent='Select a prospect, enter a valid email, subject, message and permission evidence.';return;}const text=element('p',msg.value);text.style.whiteSpace='pre-wrap';text.style.overflowWrap='anywhere';output.append(element('h3','Draft preview — not sent'),element('p','To: '+to.value),element('p','Subject: '+sub.value),text);};
+ form.onsubmit=e=>e.preventDefault();form.oninput=()=>output.replaceChildren();
+ pick.onchange=()=>{const p=prospectsCache.find(p=>p.id===pick.value);const contact=p?.contact_channel||'';email.querySelector('input').value=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)?contact:'';check.checked=false;evidence.querySelector('textarea').value='';output.replaceChildren();};
+ const send=element('button','Send email — locked');send.type='button';send.disabled=true;send.className='btn btn-primary';
+ form.append(label,email,subject,body,permission,evidence,note,preview,send,output);compose.append(form);root.append(compose);
  const search=document.createElement('input');search.placeholder='Search business or email';search.setAttribute('aria-label','Search conversations');root.append(search);
  const list=element('div','');root.append(list);
  let threadSeq=0;
