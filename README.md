@@ -14,14 +14,18 @@ Never upload a Supabase service_role key, Turnstile Secret Key, or .env files to
 Do not redeploy older Edge Function source over the currently deployed Supabase function.
 
 
-## Founder CRM — passwordless email OTP
+## Founder CRM — free-tier magic link login
 
-The CRM at `/admin/` uses Supabase Auth email OTP (not password sign-in).
+The CRM at `/admin/` uses Supabase Auth email magic links (no password or SMS code).
 
-**Required Supabase dashboard configuration (not adjustable by this repository):**
-1. Go to Authentication → Email Templates → **Magic Link**: https://supabase.com/dashboard/project/rwbybjmetiowxgbiebli/auth/templates
-2. Replace the Magic Link body with an OTP code template such as `<h2>ThreeStack founder sign-in</h2><p>Your one-time verification code: <strong>{{ .Token }}</strong></p><p>If you did not request this code, ignore this email.</p>` and save. Keep the `{{ .Token }}` placeholder intact; a template using `{{ .ConfirmationURL }}` sends a link instead of a six-digit code.
-3. Ensure Authentication → Providers → Email is enabled, and public signups remain disabled. Founders must already exist in Supabase Auth and be explicitly listed in `public.founders`. The client uses `create_user:false`.
-4. Request a code at `/admin/`, check the founder email, enter the six-digit code, and verify an existing test lead can be read and updated. This requires a real mailbox; it cannot be validated by source inspection alone.
+Supabase changed new free-tier projects using its default email provider on June 3, 2026: the email templates cannot be customized, so the default Magic Link template sends a clickable email link, not a six-digit OTP.
 
-**Security:** The code never puts a service-role key in the browser. Founder authorization is enforced by Supabase RLS; receiving a valid OTP without a matching `public.founders` row does not confer CRM access. Login sessions are held in page memory, so refreshing requires signing in again. Supabase's built-in email OTP limits and email delivery limits still apply.
+Required settings:
+1. Supabase Authentication → URL Configuration: Site URL `https://threestack-website.echanocedrick.workers.dev` and redirect allowlist containing `https://threestack-website.echanocedrick.workers.dev/admin/`.
+2. Authentication → Providers → Email enabled; public sign-ups and anonymous logins disabled. The client also requests `create_user:false` to prevent adding accounts.
+3. Founder accounts must be invited in Supabase Auth, confirmed, and explicitly registered in `public.founders`. Row Level Security—not frontend code—protects CRM customer records.
+4. Open `/admin/`, enter your founder email, request a magic link, then click the email link. Check that the CRM loads and that changes to a test lead can be saved.
+
+Tokens returned by the email link are removed from browser history as soon as the page loads. The CRM holds the access token only in page memory; refreshing requires a new link. No service-role key belongs in frontend code.
+
+If you eventually need numeric OTP codes, connect a supported custom SMTP provider, then customize the template to include `{{ .Token }}`. Do not attempt to circumvent Supabase template restrictions.
