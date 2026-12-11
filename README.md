@@ -29,3 +29,18 @@ Required settings:
 Tokens returned by the email link are removed from browser history as soon as the page loads. The CRM holds the access token only in page memory; refreshing requires a new link. No service-role key belongs in frontend code.
 
 If you eventually need numeric OTP codes, connect a supported custom SMTP provider, then customize the template to include `{{ .Token }}`. Do not attempt to circumvent Supabase template restrictions.
+
+
+## Customer inquiry alerts (Resend)
+
+The live Supabase `submit-inquiry` Edge Function (source: `supabase/functions/submit-inquiry/index.ts`) sends a **best-effort** notification after inserting a verified lead. Deployment and website hosting are separate; Cloudflare deploys only the `public` directory.
+
+- Supabase Edge Function secret: `RESEND_API_KEY` (never commit the actual value).
+- Test sender: `ThreeStack Lead Alerts <onboarding@resend.dev>`.
+- Recipient: `echanocedrick@gmail.com`. With Resend's test sender, this recipient must match the Resend account owner.
+- Email contains only the lead ID and private CRM URL; view details after founder login.
+- The alert API is called **after** the database has saved the inquiry. Resend errors don't undo the inquiry; they are recorded in Supabase function logs.
+- The existing origin check, Turnstile verification, field validation, email-based hourly rate limit and founder-only RLS are unchanged.
+- This is not a guaranteed delivery queue. For reliable retry/reconciliation in the future, add an outbox/queue and a scheduled worker with delivery status tracking.
+
+**To verify:** Submit one new test inquiry on the live site with Turnstile. Confirm an inquiry reference displays, check Resend Emails for accepted/delivered status, check the founder inbox, and confirm the new row in the CRM. Do not send customer PII to a third-party email provider unnecessarily.
