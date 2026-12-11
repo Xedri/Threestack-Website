@@ -44,3 +44,16 @@ The live Supabase `submit-inquiry` Edge Function (source: `supabase/functions/su
 - This is not a guaranteed delivery queue. For reliable retry/reconciliation in the future, add an outbox/queue and a scheduled worker with delivery status tracking.
 
 **To verify:** Submit one new test inquiry on the live site with Turnstile. Confirm an inquiry reference displays, check Resend Emails for accepted/delivered status, check the founder inbox, and confirm the new row in the CRM. Do not send customer PII to a third-party email provider unnecessarily.
+
+
+## Founder CRM: outbound prospect pipeline
+
+The private CRM at `/admin/` now contains both the original inbound lead inbox and a separately secured outbound prospect tracker. Only authenticated members listed in `public.founders` may read, insert, or update `public.prospects` (RLS). No public or anonymous access and no browser-exposed privileged credentials.
+
+Prospect fields: business, niche, city, public website/contact, observed website opportunity, qualification score (0–100), stage, contact date, follow-up date, proposed USD quote, notes, and owner ID. In the CRM you can add prospects, edit stages and notes, mark contact dates, view due or overdue follow-ups, and see pipeline totals.
+
+**Database automations:** a PostgreSQL trigger updates modification times; defaults follow-up dates using Philippine dates for Contacted (+3 days), Replied and Qualified (+2), Proposal sent (+3), and Negotiation (+2). Won, Lost and Do not contact clear reminders. The CRM highlights due or overdue items on every visit/refresh. This is **not** a scheduled email or SMS reminder system, and no cold prospect gets automated outreach.
+
+Existing inbound inquiry submission, Turnstile, Resend lead alerts, and magic-link founder sign-in remain separate and unchanged.
+
+**Verification:** The trigger was checked using an inserted test lead within a rolled-back transaction; a Contacted prospect received a follow-up date three days ahead. RLS policy counts, anonymous privilege denial, and frontend syntax were checked. A signed-in founder should complete a live add/edit test after Cloudflare deploys the GitHub commits.
