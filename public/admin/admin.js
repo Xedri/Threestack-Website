@@ -7,22 +7,24 @@ const list=document.querySelector('#leads');
 const logout=document.querySelector('#logout');
 const emailInput=document.querySelector('#founder-email');
 const requestButton=requestForm.querySelector('[type=submit]');
-let token='',lastSent=0,session=null,refreshing=null,epoch=0;
+let token='',lastSent=0,session=null,refreshing=null,epoch=0,recovery=false;
 const storageKey='ts-crm-session-v2';
 const store=()=>{try{sessionStorage.setItem(storageKey,JSON.stringify(session));}catch{}};
 function adopt(data){if(!data.access_token||!data.refresh_token)throw Error('Invalid session');session={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Number(data.expires_at)||Math.floor(Date.now()/1000)+Number(data.expires_in||3600)};token=session.access_token;}
-async function refresh(){if(!session)throw Error('No session');if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const d=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});if(generation!==epoch)throw Error('Signed out');adopt(d);store();}catch(e){if(generation===epoch&&[400,401,403].includes(e.status)){clearSession();message('Session expired. Please sign in again.');}throw e;}finally{refreshing=null;}})();return refreshing;}
+async function refresh(){if(!session)throw Error('No session');if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const d=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});if(generation!==epoch)throw Error('Signed out');adopt(d);if(!recovery)store();}catch(e){if(generation===epoch&&[400,401,403].includes(e.status)){clearSession();message('Session expired. Please sign in again.');}throw e;}finally{refreshing=null;}})();return refreshing;}
 function message(value){status.textContent=value;}
 function element(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
-function clearSession(){epoch++;session=null;token='';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
+function clearSession(){epoch++;session=null;token='';recovery=false;prospectsCache=[];document.querySelector('#prospect-add').reset();document.querySelector('#password-login').reset();document.querySelector('#password-setup h2').textContent='Set or change password';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
 function configReady(){return typeof cfg.url==='string'&&cfg.url.startsWith('https://')&&typeof cfg.key==='string'&&cfg.key.length>10;}
 async function api(path,options={}){
  if(!configReady())throw Error('Site configuration is unavailable.');
- if(path.startsWith('/rest/')&&session&&session.expires_at*1000-Date.now()<90000)await refresh();
+ if((path.startsWith('/rest/')||path==='/auth/v1/user')&&session&&session.expires_at*1000-Date.now()<90000)await refresh();
+ const generation=epoch;
  const headers={apikey:cfg.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers};
  const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(generation!==epoch)throw Error('Session changed');
  if(!res.ok){const e=Error('Request failed ('+res.status+').');e.status=res.status;throw e;}
- return res.status===204?null:res.json();
+ const result=res.status===204?null:await res.json();if(generation!==epoch)throw Error('Session changed');return result;
 }
 async function loadLeads(){
   // The actual authorization boundary is Supabase RLS; no public role can read these tables.
@@ -85,7 +87,7 @@ requestForm.addEventListener('submit',async event=>{
  }finally{requestButton.disabled=false;}
 });
 async function enter(data){
- adopt(data);
+ adopt(data);message('Verifying founder access…');
  try{await loadLeads();store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#password-setup').hidden=false;}
  catch(e){clearSession();throw e;}
 }
@@ -100,7 +102,7 @@ async function handleMagicLink(){
  if(access||error)history.replaceState(null,'',location.pathname+location.search);
  try{
  if(error)throw Error('Link expired');
- if(access){if(fragment.get('token_type')!=='bearer')throw Error('Invalid link');await enter({access_token:access,refresh_token:fragment.get('refresh_token'),expires_in:fragment.get('expires_in'),expires_at:fragment.get('expires_at')});return;}
+ if(access){if(fragment.get('token_type')!=='bearer')throw Error('Invalid link');const data={access_token:access,refresh_token:fragment.get('refresh_token'),expires_in:fragment.get('expires_in'),expires_at:fragment.get('expires_at')};if(fragment.get('type')==='recovery'){clearSession();adopt(data);recovery=true;const members=await api('/rest/v1/founders?select=user_id&limit=1');if(!members.length)throw Error('Not authorized');authPanel.hidden=true;logout.hidden=false;document.querySelector('#password-setup').hidden=false;document.querySelector('#password-setup h2').textContent='Reset your password';message('Enter a new password to complete recovery.');}else await enter(data);return;}
  let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{}
  if(saved){adopt(saved);if(session.expires_at*1000-Date.now()<90000)await refresh();await enter(session);}
  }catch{clearSession();message('Unable to restore founder session. Sign in again when ready.');}
@@ -108,15 +110,24 @@ async function handleMagicLink(){
 const passwordForm=document.querySelector('#password-login');
 passwordForm.addEventListener('submit',async e=>{
  e.preventDefault();const button=passwordForm.querySelector('button');button.disabled=true;
- try{const d=Object.fromEntries(new FormData(passwordForm));await enter(await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:d.email.trim().toLowerCase(),password:d.password})}));}
+ message('Signing in…');try{const d=Object.fromEntries(new FormData(passwordForm));await enter(await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:d.email.trim().toLowerCase(),password:d.password})}));}
  catch(e){message(e.status===429?'Too many attempts. Wait before trying again.':'Sign-in failed. Check credentials or use your email link.');}
  finally{passwordForm.reset();button.disabled=false;}
+});
+const recoveryForm=document.querySelector('#recovery-form');
+recoveryForm.addEventListener('submit',async e=>{
+ e.preventDefault();const button=recoveryForm.querySelector('button');
+ if(Date.now()-lastSent<60000){message('Wait at least one minute before requesting another email.');return;}
+ button.disabled=true;lastSent=Date.now();message('Requesting password reset…');
+ try{await api('/auth/v1/recover?redirect_to='+encodeURIComponent(new URL('./',location.href).href),{method:'POST',body:JSON.stringify({email:recoveryForm.elements.email.value.trim().toLowerCase()})});message('If eligible, a password reset link has been sent. Check your email.');}
+ catch(e){message(e.status===429?'Email rate limit reached. Wait before requesting another reset.':'Unable to request password reset. Check your connection and try again.');}
+ finally{button.disabled=false;}
 });
 const setup=document.querySelector('#password-setup');
 setup.addEventListener('submit',async e=>{
  e.preventDefault();if(!token)return;const d=Object.fromEntries(new FormData(setup));if(d.password!==d.confirm||d.password.length<12){message('Use matching passwords of at least 12 characters.');return;}
  const button=setup.querySelector('button');button.disabled=true;
- try{if(session.expires_at*1000-Date.now()<90000)await refresh();const members=await api('/rest/v1/founders?select=user_id&limit=1');if(!members.length)throw Error('Not authorized');await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:d.password})});message('Password saved. You can use password sign-in next time.');}
+ try{if(session.expires_at*1000-Date.now()<90000)await refresh();const members=await api('/rest/v1/founders?select=user_id&limit=1');if(!members.length)throw Error('Not authorized');await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:d.password})});if(recovery){const old=token;clearSession();try{await api('/auth/v1/logout?scope=global',{method:'POST',headers:{Authorization:'Bearer '+old}});message('Password reset. Sign in with your new password.');}catch{message('Password reset. Other sessions could not be revoked; sign in again.');}}else message('Password saved. You can use password sign-in next time.');}
  catch{message('Password update failed. A fresh email sign-in may be required.');}
  finally{setup.reset();button.disabled=false;}
 });
