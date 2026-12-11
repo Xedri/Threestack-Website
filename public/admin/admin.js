@@ -7,16 +7,21 @@ const list=document.querySelector('#leads');
 const logout=document.querySelector('#logout');
 const emailInput=document.querySelector('#founder-email');
 const requestButton=requestForm.querySelector('[type=submit]');
-let token='',lastSent=0;
+let token='',lastSent=0,session=null,refreshing=null,epoch=0;
+const storageKey='ts-crm-session-v2';
+const store=()=>{try{sessionStorage.setItem(storageKey,JSON.stringify(session));}catch{}};
+function adopt(data){if(!data.access_token||!data.refresh_token)throw Error('Invalid session');session={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:Number(data.expires_at)||Math.floor(Date.now()/1000)+Number(data.expires_in||3600)};token=session.access_token;}
+async function refresh(){if(!session)throw Error('No session');if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const d=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});if(generation!==epoch)throw Error('Signed out');adopt(d);store();}catch(e){if(generation===epoch&&[400,401,403].includes(e.status)){clearSession();message('Session expired. Please sign in again.');}throw e;}finally{refreshing=null;}})();return refreshing;}
 function message(value){status.textContent=value;}
 function element(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
-function clearSession(){token='';list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
+function clearSession(){epoch++;session=null;token='';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
 function configReady(){return typeof cfg.url==='string'&&cfg.url.startsWith('https://')&&typeof cfg.key==='string'&&cfg.key.length>10;}
 async function api(path,options={}){
  if(!configReady())throw Error('Site configuration is unavailable.');
+ if(path.startsWith('/rest/')&&session&&session.expires_at*1000-Date.now()<90000)await refresh();
  const headers={apikey:cfg.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers};
  const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
- if(!res.ok)throw Error('Request failed ('+res.status+').');
+ if(!res.ok){const e=Error('Request failed ('+res.status+').');e.status=res.status;throw e;}
  return res.status===204?null:res.json();
 }
 async function loadLeads(){
@@ -75,39 +80,47 @@ requestForm.addEventListener('submit',async event=>{
   });
   lastSent=Date.now();
   message('If the email is eligible, a sign-in link has been sent. Check your inbox and open the link in this browser.');
- }catch{
-  message('Unable to request a link. Try again later or contact the site administrator.');
+ }catch(e){
+  message(e.status===429?'Email limit reached. Wait about an hour before requesting another link, or use password sign-in if configured.':'Unable to request a link. Try again later.');
  }finally{requestButton.disabled=false;}
 });
+async function enter(data){
+ adopt(data);
+ try{await loadLeads();store();authPanel.hidden=true;logout.hidden=false;document.querySelector('#password-setup').hidden=false;}
+ catch(e){clearSession();throw e;}
+}
 logout.addEventListener('click',async()=>{
- try{if(token)await api('/auth/v1/logout',{method:'POST'});}catch{}
- clearSession();message('Signed out.');emailInput.focus();
+ const old=token;clearSession();
+ try{if(old)await api('/auth/v1/logout?scope=local',{method:'POST',headers:{Authorization:'Bearer '+old}});message('Signed out.');}catch{message('Local session cleared. Server sign-out could not be confirmed.');}
+ emailInput.focus();
 });
 async function handleMagicLink(){
- // Supabase's default magic-link template returns a session in the URL fragment.
- // Strip sensitive data from browser history immediately before any network requests.
- const fragment=new URLSearchParams(window.location.hash.slice(1));
- const access=fragment.get('access_token');
- const returnedError=fragment.get('error');
- if(access||returnedError){
-  window.history.replaceState(null,'',window.location.pathname+window.location.search);
- }
- if(returnedError){message('This sign-in link expired or could not be verified. Request a new link.');return;}
- if(!access)return;
- if(fragment.get('token_type')!=='bearer'){message('Invalid sign-in response. Request a new link.');return;}
- token=access;
- message('Verifying founder access…');
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ const access=fragment.get('access_token'),error=fragment.get('error');
+ if(access||error)history.replaceState(null,'',location.pathname+location.search);
  try{
-  await loadLeads();
-  authPanel.hidden=true;logout.hidden=false;
- }catch{
-  try{await api('/auth/v1/logout',{method:'POST'});}catch{}
-  clearSession();
-  message('This account is not an authorized founder, or the session could not be loaded. Try again.');
- }
+ if(error)throw Error('Link expired');
+ if(access){if(fragment.get('token_type')!=='bearer')throw Error('Invalid link');await enter({access_token:access,refresh_token:fragment.get('refresh_token'),expires_in:fragment.get('expires_in'),expires_at:fragment.get('expires_at')});return;}
+ let saved;try{saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');}catch{}
+ if(saved){adopt(saved);if(session.expires_at*1000-Date.now()<90000)await refresh();await enter(session);}
+ }catch{clearSession();message('Unable to restore founder session. Sign in again when ready.');}
 }
-if(!configReady()){requestButton.disabled=true;message('CRM authentication is not configured. Contact ThreeStack support.');}
-else{handleMagicLink();}
+const passwordForm=document.querySelector('#password-login');
+passwordForm.addEventListener('submit',async e=>{
+ e.preventDefault();const button=passwordForm.querySelector('button');button.disabled=true;
+ try{const d=Object.fromEntries(new FormData(passwordForm));await enter(await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:d.email.trim().toLowerCase(),password:d.password})}));}
+ catch(e){message(e.status===429?'Too many attempts. Wait before trying again.':'Sign-in failed. Check credentials or use your email link.');}
+ finally{passwordForm.reset();button.disabled=false;}
+});
+const setup=document.querySelector('#password-setup');
+setup.addEventListener('submit',async e=>{
+ e.preventDefault();if(!token)return;const d=Object.fromEntries(new FormData(setup));if(d.password!==d.confirm||d.password.length<12){message('Use matching passwords of at least 12 characters.');return;}
+ const button=setup.querySelector('button');button.disabled=true;
+ try{if(session.expires_at*1000-Date.now()<90000)await refresh();const members=await api('/rest/v1/founders?select=user_id&limit=1');if(!members.length)throw Error('Not authorized');await api('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:d.password})});message('Password saved. You can use password sign-in next time.');}
+ catch{message('Password update failed. A fresh email sign-in may be required.');}
+ finally{setup.reset();button.disabled=false;}
+});
+setInterval(()=>{if(session&&session.expires_at*1000-Date.now()<90000)refresh().catch(()=>{});},30000);
 
 
 const prospectList=document.querySelector('#prospects');
@@ -141,7 +154,7 @@ function renderProspects(){
   if(isDue)a.classList.add('due');
   a.append(element('h3',(isDue?'⏰ Follow up: ':'')+p.business+' — '+p.stage));
   a.append(element('p',[p.niche,p.city,'Score '+p.score+'/100'].filter(Boolean).join(' · ')));
-  if(p.website){const link=element('a','Website / public page');link.href=p.website;link.rel='noopener noreferrer';link.target='_blank';a.append(link);}
+  if(p.website&&/^https:\/\//i.test(p.website)){const link=element('a','Website / public page');link.href=p.website;link.rel='noopener noreferrer';link.target='_blank';a.append(link);}
   if(p.contact_channel)a.append(element('p','Business contact: '+p.contact_channel));
   if(p.observed_issue)a.append(element('p','Observed: '+p.observed_issue));
   const f=element('form','');
@@ -199,3 +212,5 @@ document.querySelector('#prospect-refresh').addEventListener('click',async()=>{
  if(!token)return;
  try{await loadProspects();message('Prospect tracker refreshed.');}catch{message('Unable to refresh tracker.');}
 });
+
+if(!configReady()){requestButton.disabled=true;message('CRM authentication is not configured.');}else{handleMagicLink();}
