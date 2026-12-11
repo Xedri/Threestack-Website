@@ -61,7 +61,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 .crm-glass :focus-visible{outline:3px solid #a5f3fc;outline-offset:3px}
 @media(max-width:760px){.crm-glass .crm-panels{grid-template-columns:1fr}.crm-glass .crm-private{font-size:11px}.crm-glass .crm-intro{margin-top:24px}.crm-glass .crm-toolbar label{width:100%}}
 @media(prefers-reduced-motion:reduce){.crm-glass *{animation:none!important;transition:none!important}}
-.crm-nav{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #52647e;border-radius:16px;background:#172338}.crm-nav a,.crm-nav button{padding:8px;text-align:left;color:#a5f3fc;background:none;border:0;font:inherit;text-decoration:none}.crm-nav a:hover,.crm-nav button:hover{background:#263d52}.crm-table-wrap,.crm-board{overflow-x:auto}.crm-table-wrap table{width:100%;border-collapse:collapse;font-size:14px}.crm-table-wrap td,.crm-table-wrap th{padding:12px;text-align:left;border-bottom:1px solid #52647e}.crm-board{display:flex;gap:12px;align-items:flex-start}.crm-column{min-width:220px;max-width:260px;padding:12px;background:#172338;border:1px solid #52647e;border-radius:14px}.crm-column article{padding:12px;margin:8px 0}.crm-glass #prospects article{scroll-margin-top:20px}.scorecard{grid-column:1/-1;border:1px solid #52647e;padding:12px;border-radius:12px}.scorecard label{display:inline-block;width: min(100%,180px);margin:8px}.crm-glass #crm-workspace{position:relative}@media(min-width:1000px){.crm-glass #crm-workspace{padding-left:190px}.crm-nav{position:absolute;left:0;top:0;width:150px}.crm-glass #leads{margin-left:190px}}@media(max-width:999px){.crm-nav{flex-direction:row;flex-wrap:wrap}}</style>
+.crm-nav{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid #52647e;border-radius:16px;background:#172338}.crm-nav a,.crm-nav button{padding:8px;text-align:left;color:#a5f3fc;background:none;border:0;font:inherit;text-decoration:none}.crm-nav a:hover,.crm-nav button:hover{background:#263d52}.crm-table-wrap,.crm-board{overflow-x:auto}.crm-table-wrap table{width:100%;border-collapse:collapse;font-size:14px}.crm-table-wrap td,.crm-table-wrap th{padding:12px;text-align:left;border-bottom:1px solid #52647e}.crm-board{display:flex;gap:12px;align-items:flex-start}.crm-column{min-width:220px;max-width:260px;padding:12px;background:#172338;border:1px solid #52647e;border-radius:14px}.crm-column article{padding:12px;margin:8px 0}.crm-glass #prospects article{scroll-margin-top:20px}.scorecard{grid-column:1/-1;border:1px solid #52647e;padding:12px;border-radius:12px}.scorecard label{display:inline-block;width: min(100%,180px);margin:8px}.crm-glass #crm-workspace{position:relative}@media(min-width:1000px){.crm-glass #crm-workspace{padding-left:190px}.crm-nav{position:absolute;left:0;top:0;width:150px}.crm-glass #leads{margin-left:190px}}@media(max-width:999px){.crm-nav{flex-direction:row;flex-wrap:wrap}}.crm-glass .password-wrap{position:relative;display:block}.crm-glass .password-wrap input{padding-right:52px}.crm-glass .password-eye{position:absolute;right:4px;top:6px;bottom:0;width:44px;min-height:44px;margin:0;padding:0;display:grid;place-items:center;background:transparent;border:0;border-radius:8px;color:#bac8df;cursor:pointer}.crm-glass .password-eye:hover{color:#a5f3fc}.crm-glass .password-eye[aria-pressed="true"]{color:#a5f3fc}</style>
 </head>
 <body class="crm-glass">
 <main>
@@ -77,7 +77,7 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <form id="password-login">
 <h2>Or use your password</h2>
 <label>Founder email<input type="email" name="email" autocomplete="username" required></label>
-<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<label>Password<span class="password-wrap"><input type="password" name="password" autocomplete="current-password" required><button type="button" class="password-eye" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18" hidden/></svg></button></span></label>
 <button class="btn btn-primary" type="submit">Sign in with password</button>
 </form>
 <details><summary>Forgot your password?</summary><form id="recovery-form"><label>Founder email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><button class="btn btn-ghost" type="submit">Send password reset link</button><p class="hint">Open the email link to choose a new password.</p></form></details>
@@ -86,8 +86,8 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 <button id="logout" class="btn btn-ghost" type="button" hidden>Sign out</button>
 <form id="password-setup" class="auth-panel" hidden>
 <h2>Set or change password</h2>
-<label>New password<input type="password" name="password" minlength="12" autocomplete="new-password" required></label>
-<label>Confirm password<input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label>
+<label>New password<span class="password-wrap"><input type="password" name="password" minlength="12" autocomplete="new-password" required><button type="button" class="password-eye" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18" hidden/></svg></button></span></label>
+<label>Confirm password<span class="password-wrap"><input type="password" name="confirm" minlength="12" autocomplete="new-password" required><button type="button" class="password-eye" aria-label="Show password" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18" hidden/></svg></button></span></label>
 <button class="btn btn-primary" type="submit">Save password</button>
 <p class="hint">Use a unique password. Sign out when using a shared device.</p>
 </form>
@@ -130,5 +130,6 @@ body.crm-glass{margin:0;min-height:100vh;color:#f1f5ff;background:radial-gradien
 </main>
 <script src="../js/config.js"></script>
 <script defer src="admin.js?v=3.2"></script>
+<script src="password-visibility.js" defer></script>
 </body>
 </html>
