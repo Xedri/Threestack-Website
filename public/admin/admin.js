@@ -1,29 +1,24 @@
 'use strict';
 const cfg=window.TS_CONFIG||{};
 const requestForm=document.querySelector('#request-code');
-const verifyForm=document.querySelector('#verify-code');
 const authPanel=document.querySelector('#auth-panel');
 const status=document.querySelector('#status');
 const list=document.querySelector('#leads');
 const logout=document.querySelector('#logout');
 const emailInput=document.querySelector('#founder-email');
-const codeInput=document.querySelector('#login-code');
 const requestButton=requestForm.querySelector('[type=submit]');
-const verifyButton=verifyForm.querySelector('[type=submit]');
-let token='',pendingEmail='',lastSent=0;
-
+let token='',lastSent=0;
 function message(value){status.textContent=value;}
 function element(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
 function clearSession(){token='';list.replaceChildren();authPanel.hidden=false;logout.hidden=true;}
 function configReady(){return typeof cfg.url==='string'&&cfg.url.startsWith('https://')&&typeof cfg.key==='string'&&cfg.key.length>10;}
 async function api(path,options={}){
-  if(!configReady())throw Error('Site configuration is unavailable.');
-  const headers={apikey:cfg.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers};
-  const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
-  if(!res.ok)throw Error('Request failed ('+res.status+').');
-  return res.status===204?null:res.json();
+ if(!configReady())throw Error('Site configuration is unavailable.');
+ const headers={apikey:cfg.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers};
+ const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw Error('Request failed ('+res.status+').');
+ return res.status===204?null:res.json();
 }
-
 async function loadLeads(){
   // The actual authorization boundary is Supabase RLS; no public role can read these tables.
   const members=await api('/rest/v1/founders?select=user_id&limit=1');
@@ -65,53 +60,49 @@ async function loadLeads(){
 }
 
 requestForm.addEventListener('submit',async event=>{
-  event.preventDefault();
-  const email=emailInput.value.trim().toLowerCase();
-  if(!emailInput.checkValidity()||!email)return;
-  if(Date.now()-lastSent<60000){message('Please wait at least one minute before requesting another code.');return;}
-  requestButton.disabled=true;message('Requesting a code…');
-  try{
-    // create_user:false is vital: do not allow the CRM to register arbitrary accounts.
-    await api('/auth/v1/otp',{method:'POST',body:JSON.stringify({email,create_user:false})});
-    lastSent=Date.now();pendingEmail=email;codeInput.value='';
-    requestForm.hidden=true;verifyForm.hidden=false;
-    document.querySelector('#code-instructions').textContent='Enter the six-digit code sent to '+email+'. Check spam if needed.';
-    message('If this email is eligible, a code has been sent. Enter it below.');
-    codeInput.focus();
-  }catch{message('Unable to send a code. Check the email address, then retry.');}
-  finally{requestButton.disabled=false;}
-});
-
-verifyForm.addEventListener('submit',async event=>{
-  event.preventDefault();
-  const code=codeInput.value.trim();
-  if(!/^\d{6}$/.test(code)){message('Enter the six-digit code from your email.');return;}
-  verifyButton.disabled=true;message('Verifying code…');
-  try{
-    const result=await api('/auth/v1/verify',{method:'POST',body:JSON.stringify({email:pendingEmail,token:code,type:'email'})});
-    if(!result?.access_token)throw Error('Missing session.');
-    token=result.access_token;
-    await loadLeads();
-    verifyForm.reset();authPanel.hidden=true;logout.hidden=false;
-  }catch(error){
-    const wasAuthorized=Boolean(token);
-    if(wasAuthorized){
-      try{await api('/auth/v1/logout',{method:'POST'});}catch{}
-      clearSession();requestForm.hidden=false;verifyForm.hidden=true;
-      message('This email account is not authorized to access ThreeStack CRM, or the session could not be loaded.');
-    }else{
-      message('Code invalid or expired. Verify the six digits or request a new code.');
-    }
-  }finally{verifyButton.disabled=false;}
-});
-
-document.querySelector('#change-email').addEventListener('click',()=>{
-  pendingEmail='';verifyForm.reset();verifyForm.hidden=true;requestForm.hidden=false;
-  message('Enter an authorized founder email to request a code.');emailInput.focus();
+ event.preventDefault();
+ const email=emailInput.value.trim().toLowerCase();
+ if(!emailInput.checkValidity()||!email)return;
+ if(Date.now()-lastSent<60000){message('Please wait at least one minute before requesting another link.');return;}
+ requestButton.disabled=true;message('Requesting a sign-in link…');
+ try{
+  // Do not create users: founder accounts must be invited separately.
+  const redirect=new URL('admin/',new URL('../',window.location.href)).href;
+  await api('/auth/v1/otp?redirect_to='+encodeURIComponent(redirect),{
+   method:'POST',body:JSON.stringify({email,create_user:false})
+  });
+  lastSent=Date.now();
+  message('If the email is eligible, a sign-in link has been sent. Check your inbox and open the link in this browser.');
+ }catch{
+  message('Unable to request a link. Try again later or contact the site administrator.');
+ }finally{requestButton.disabled=false;}
 });
 logout.addEventListener('click',async()=>{
-  try{if(token)await api('/auth/v1/logout',{method:'POST'});}catch{}
-  clearSession();pendingEmail='';verifyForm.hidden=true;requestForm.hidden=false;
-  message('Signed out.');emailInput.focus();
+ try{if(token)await api('/auth/v1/logout',{method:'POST'});}catch{}
+ clearSession();message('Signed out.');emailInput.focus();
 });
+async function handleMagicLink(){
+ // Supabase's default magic-link template returns a session in the URL fragment.
+ // Strip sensitive data from browser history immediately before any network requests.
+ const fragment=new URLSearchParams(window.location.hash.slice(1));
+ const access=fragment.get('access_token');
+ const returnedError=fragment.get('error');
+ if(access||returnedError){
+  window.history.replaceState(null,'',window.location.pathname+window.location.search);
+ }
+ if(returnedError){message('This sign-in link expired or could not be verified. Request a new link.');return;}
+ if(!access)return;
+ if(fragment.get('token_type')!=='bearer'){message('Invalid sign-in response. Request a new link.');return;}
+ token=access;
+ message('Verifying founder access…');
+ try{
+  await loadLeads();
+  authPanel.hidden=true;logout.hidden=false;
+ }catch{
+  try{await api('/auth/v1/logout',{method:'POST'});}catch{}
+  clearSession();
+  message('This account is not an authorized founder, or the session could not be loaded. Try again.');
+ }
+}
 if(!configReady()){requestButton.disabled=true;message('CRM authentication is not configured. Contact ThreeStack support.');}
+else{handleMagicLink();}
