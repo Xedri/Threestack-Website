@@ -14,7 +14,7 @@ function adopt(data){if(!data.access_token||!data.refresh_token)throw Error('Inv
 async function refresh(){if(!session)throw Error('No session');if(refreshing)return refreshing;const generation=epoch;refreshing=(async()=>{try{const d=await api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:session.refresh_token})});if(generation!==epoch)throw Error('Signed out');adopt(d);if(!recovery)store();}catch(e){if(generation===epoch&&[400,401,403].includes(e.status)){clearSession();message('Session expired. Please sign in again.');}throw e;}finally{refreshing=null;}})();return refreshing;}
 function message(value){status.textContent=value;}
 function element(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
-function clearSession(){epoch++;session=null;token='';recovery=false;prospectsCache=[];document.querySelector('#prospect-summary').replaceChildren();document.querySelector('#prospect-search').value='';document.querySelector('#csv-file').value='';document.querySelector('#prospect-add').reset();document.querySelector('#password-login').reset();document.querySelector('#password-setup h2').textContent='Set or change password';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
+function clearSession(){epoch++;session=null;token='';recovery=false;prospectsCache=[];founderDirectory=[];document.querySelector('#prospect-summary').replaceChildren();document.querySelector('#prospect-search').value='';document.querySelector('#csv-file').value='';document.querySelector('#prospect-add').reset();document.querySelector('#password-login').reset();document.querySelector('#password-setup h2').textContent='Set or change password';try{sessionStorage.removeItem(storageKey);}catch{}document.querySelector('#password-setup').hidden=true;document.querySelector('#password-setup').reset();list.replaceChildren();document.querySelector('#prospects').replaceChildren();document.querySelector('#crm-stats').replaceChildren();document.querySelector('#crm-workspace').hidden=true;authPanel.hidden=false;logout.hidden=true;}
 function configReady(){return typeof cfg.url==='string'&&cfg.url.startsWith('https://')&&typeof cfg.key==='string'&&cfg.key.length>10;}
 async function api(path,options={}){
  if(!configReady())throw Error('Site configuration is unavailable.');
@@ -139,7 +139,7 @@ const prospectStats=document.querySelector('#crm-stats');
 const prospectForm=document.querySelector('#prospect-add');
 const prospectFilter=document.querySelector('#prospect-filter');
 const pipelineStages=['Researching','Contacted','Replied','Qualified','Proposal sent','Negotiation','Won','Lost','Do not contact'];
-let prospectsCache=[];
+let prospectsCache=[],founderDirectory=[];
 const closedStage=s=>['Won','Lost','Do not contact'].includes(s);
 function todayPhilippines(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function dateToday(){const pieces=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const g=k=>pieces.find(p=>p.type===k).value;return g('year')+'-'+g('month')+'-'+g('day');}
@@ -171,6 +171,7 @@ function renderProspects(){
   if(p.observed_issue)a.append(element('p','Observed: '+p.observed_issue));
   const f=element('form','');
   f.append(optionSelect('stage',pipelineStages,p.stage));
+  const owner=element('label','Assigned founder'),picker=document.createElement('select');picker.name='owner_id';const none=element('option','Unassigned');none.value='';picker.append(none);for(const member of founderDirectory){const opt=element('option',member.display_name);opt.value=member.user_id;picker.append(opt);}if(p.owner_id&&!founderDirectory.some(m=>m.user_id===p.owner_id)){const opt=element('option','Existing founder');opt.value=p.owner_id;picker.append(opt);}picker.value=p.owner_id||'';owner.append(picker);f.append(owner);
   f.append(field('score',p.score,'number'));addScorecard(f,p.score);
   f.append(field('last_contact',p.last_contact,'date'));
   f.append(field('next_follow_up',p.next_follow_up,'date'));
@@ -185,7 +186,7 @@ function renderProspects(){
    const d=Object.fromEntries(new FormData(f));
    const score=Number(d.score);
    if(!Number.isInteger(score)||score<0||score>100){message('Score must be a whole number between 0 and 100.');return;}
-   const changes={stage:d.stage,score,last_contact:d.last_contact||null,next_follow_up:d.next_follow_up||null,quote_usd:d.quote_usd?Number(d.quote_usd):null,notes:d.notes||''};
+   const changes={owner_id:d.owner_id||null,stage:d.stage,score,last_contact:d.last_contact||null,next_follow_up:d.next_follow_up||null,quote_usd:d.quote_usd?Number(d.quote_usd):null,notes:d.notes||''};
    // Let the database trigger recompute stage-based reminders unless explicitly supplied.
    if(d.stage!==p.stage && (!d.next_follow_up || d.next_follow_up===p.next_follow_up))changes.next_follow_up=null;
    if(changes.quote_usd!==null&&(!Number.isFinite(changes.quote_usd)||changes.quote_usd<0)){message('Invalid quote amount.');return;}
@@ -201,6 +202,7 @@ function renderProspects(){
  }
 }
 async function loadProspects(){
+ founderDirectory=await api('/rest/v1/founder_directory?select=user_id,display_name&order=display_name');
  const rows=await api('/rest/v1/prospects?select=*&order=updated_at.desc&limit=200');
  if(!Array.isArray(rows))throw Error('Tracker unavailable');
  prospectsCache=rows;renderProspects();
@@ -218,7 +220,7 @@ prospectForm.addEventListener('submit',async e=>{
   const created=await api('/rest/v1/prospects?select=id',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify(data)});
   if(!Array.isArray(created)||created.length!==1)throw Error('Not created');
   prospectForm.reset();await loadProspects();message('Outbound prospect saved.');
- }catch(error){message(error.message==='Duplicate business and city'?'A matching business and city already exists.':error.message==='Use an HTTPS website URL'?'Enter a valid HTTPS business website URL.':'Unable to add prospect. Check details or permissions.');}
+ }catch(error){message((error.status===409||error.message==='Duplicate business and city')?'A matching business and city already exists.':error.message==='Use an HTTPS website URL'?'Enter a valid HTTPS business website URL.':'Unable to add prospect. Check details or permissions.');}
  finally{button.disabled=false;}
 });
 prospectFilter.addEventListener('change',renderProspects);
