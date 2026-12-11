@@ -145,6 +145,28 @@ function todayPhilippines(){return new Intl.DateTimeFormat('en-CA',{timeZone:'As
 function dateToday(){const pieces=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const g=k=>pieces.find(p=>p.type===k).value;return g('year')+'-'+g('month')+'-'+g('day');}
 function optionSelect(name,values,selected){const label=element('label',name.replaceAll('_',' '));const input=document.createElement('select');input.name=name;for(const v of values){const o=element('option',v);o.value=v;input.append(o);}input.value=selected||values[0];label.append(input);return label;}
 function field(name,value,type='text',maximum){const label=element('label',name.replaceAll('_',' '));const input=type==='textarea'?document.createElement('textarea'):document.createElement('input');input.name=name;if(type!=='textarea')input.type=type;if(maximum)input.maxLength=maximum;if(type==='number'){input.min='0';input.max=name==='score'?'100':'1000000';input.step=name==='score'?'1':'0.01';}input.value=value??'';label.append(input);return label;}
+function attachHistory(article,p){
+ const panel=element('details','');panel.className='history-panel';panel.append(element('summary','Activity & communication history'));
+ const list=element('div','');list.setAttribute('aria-live','polite');
+ const form=element('form','');form.append(optionSelect('channel',['Call','Email','Messenger','Meeting','Internal note','Other'],'Internal note'));
+ const body=field('body','','textarea',4000);body.querySelector('textarea').required=true;form.append(body);
+ const save=element('button','Log communication');save.type='submit';save.className='btn btn-primary';form.append(save);
+ const refresh=element('button','Refresh history');refresh.type='button';refresh.className='btn btn-ghost';
+ const name=id=>id?(founderDirectory.find(x=>x.user_id===id)?.display_name||'Founder'):'Unassigned / system';
+ let generation=0;
+ async function load(){const seq=++generation;list.textContent='Loading history…';try{
+ const id=encodeURIComponent(p.id);
+ const [events,notes]=await Promise.all([api('/rest/v1/prospect_activity?prospect_id=eq.'+id+'&select=*&order=created_at.desc&limit=50'),api('/rest/v1/prospect_communications?prospect_id=eq.'+id+'&select=*&order=created_at.desc&limit=50')]);
+ if(seq!==generation||!article.isConnected)return;
+ list.replaceChildren();const rows=[...events,...notes].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+ if(!rows.length)list.append(element('p','No recorded history yet.'));
+ for(const row of rows){const item=element('div','');item.className='history-entry';item.append(element('strong',row.kind||row.channel));item.append(element('p',new Date(row.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' · '+name(row.actor_id)));if(row.body)item.append(element('p',row.body));else if(row.detail){const fmt=v=>row.kind==='Founder changed'?name(v):v==null?'None':String(v);item.append(element('p',Object.hasOwn(row.detail,'from')?fmt(row.detail.from)+' → '+fmt(row.detail.to):fmt(row.detail.to)));}list.append(item);}
+ }catch{if(seq===generation&&article.isConnected)list.textContent='Unable to load history. Try Refresh history.';}}
+ panel.addEventListener('toggle',()=>{if(panel.open&&token&&!recovery)load();});refresh.onclick=load;
+ form.addEventListener('submit',async e=>{e.preventDefault();if(!token||recovery)return;const d=Object.fromEntries(new FormData(form));if(!d.body.trim())return;save.disabled=true;try{await api('/rest/v1/prospect_communications',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({prospect_id:p.id,channel:d.channel,body:d.body.trim()})});form.reset();await load();message('Communication recorded.');}catch{message('Unable to record communication.');}finally{save.disabled=false;}});
+ panel.append(element('p','Manual log only. No message is sent. Latest 50 activities and 50 communications.'),form,refresh,list);article.append(panel);
+}
+
 function renderProspects(){
  prospectList.replaceChildren();prospectStats.replaceChildren();
  const now=dateToday();
@@ -198,7 +220,7 @@ function renderProspects(){
    }catch{message('Could not update prospect. Check authorization and try again.');}
    finally{save.disabled=false;}
   });
-  a.append(f);prospectList.append(a);
+  a.append(f);attachHistory(a,p);prospectList.append(a);
  }
 }
 async function loadProspects(){
