@@ -22,7 +22,7 @@ async function api(path,options={}){
  if((path.startsWith('/rest/')||path==='/auth/v1/user')&&session&&session.expires_at*1000-Date.now()<90000)await refresh();
  if(generation!==epoch)throw Error('Session changed');
  const headers={apikey:cfg.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers};
- const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+ const res=await fetch(cfg.url+path,{...options,headers,cache:'no-store',signal:options.signal||AbortSignal.timeout(15000)});
  if(generation!==epoch)throw Error('Session changed');
  if(!res.ok){const e=Error('Request failed ('+res.status+').');e.status=res.status;throw e;}
  const raw=await res.text();const result=raw?JSON.parse(raw):null;if(generation!==epoch)throw Error('Session changed');return result;
