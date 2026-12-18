@@ -155,6 +155,10 @@ async function loadInbox(){
  try{
  const rows=await api('/rest/v1/crm_conversations?select=id,prospect_id,recipient_email,status,ai_enabled,opted_out,outreach_permission,created_at&order=created_at.desc,id.desc&limit=200');
  if(!current())return;
+ // Health is advisory UI state; crm-founder and database enforce the actual dispatch locks.
+ const health=await api('/functions/v1/crm-founder',{method:'POST',body:JSON.stringify({action:'health'})}).catch(()=>null);
+ if(!current())return;
+ const internalTestReady=health?.ok===true&&health.founder_verified===true&&health.live_enabled===true&&health.dispatch_ready===true&&health.test_only===true&&health.test_recipient_configured===true&&health.ai_ready===false;
  root.replaceChildren();
  const refresh=element('button','Refresh inbox');refresh.type='button';refresh.className='btn btn-ghost';refresh.onclick=loadInbox;root.append(refresh);
  const compose=element('details','');compose.append(element('summary','+ Compose initial email'));
@@ -170,19 +174,74 @@ async function loadInbox(){
  preview.onclick=()=>{output.replaceChildren();if(!current())return;const p=prospectsCache.find(p=>p.id===pick.value);const to=email.querySelector('input'),sub=subject.querySelector('input'),msg=body.querySelector('textarea'),ev=evidence.querySelector('textarea');if(!p||!to.value.trim()||!to.checkValidity()||!sub.value.trim()||!msg.value.trim()||!check.checked||!ev.value.trim()){output.textContent='Select a prospect, enter a valid email, subject, message and permission evidence.';return;}const text=element('p',msg.value);text.style.whiteSpace='pre-wrap';text.style.overflowWrap='anywhere';output.append(element('h3','Draft preview — not sent'),element('p','To: '+to.value),element('p','Subject: '+sub.value),text);};
  form.onsubmit=e=>e.preventDefault();form.oninput=()=>output.replaceChildren();
  pick.onchange=()=>{const p=prospectsCache.find(p=>p.id===pick.value);const contact=p?.contact_channel||'';email.querySelector('input').value=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)?contact:'';check.checked=false;evidence.querySelector('textarea').value='';output.replaceChildren();};
- const send=element('button','Send email — locked');send.type='button';send.disabled=true;send.className='btn btn-primary';
- let draftConversation=null;
- const dispatchEnabled=false; // Enable only after verified n8n payload mapping and delivery tests.
- send.onclick=async()=>{if(!dispatchEnabled||!current()||!draftConversation)return;const to=email.querySelector('input').value.trim().toLowerCase(),sub=subject.querySelector('input').value.trim(),msg=body.querySelector('textarea').value.trim();if(to!==draftConversation.recipient||pick.value!==draftConversation.prospect||!sub||!msg||!check.checked){output.textContent='Review the saved recipient and complete the draft.';return;}if(!confirm('Send this approved email to '+to+'?'))return;send.disabled=true;try{if(session&&session.expires_at*1000-Date.now()<90000)await refresh();if(!current())return;const receipt=await api('/functions/v1/crm-founder',{method:'POST',body:JSON.stringify({action:'reserve-send',conversation_id:draftConversation.id,subject:sub,message:msg,approved:true})});if(!current())return;output.textContent=receipt?.sent===true?'Email delivery reported by Gmail. Refresh inbox to verify synchronization.':'Delivery not confirmed. Check Gmail Sent before taking further action.';}catch{if(current())output.textContent='Delivery not confirmed. Do not retry; reconcile in Gmail Sent.';}finally{draftConversation=null;send.disabled=true;}};
-
  const create=element('button','Create conversation');create.type='button';create.className='btn btn-ghost';
- create.onclick=async()=>{if(!current())return;const p=prospectsCache.find(p=>p.id===pick.value),to=email.querySelector('input'),ev=evidence.querySelector('textarea');if(!p||closedStage(p.stage)||!to.value.trim()||!to.checkValidity()||!check.checked||!ev.value.trim()){output.textContent='Select an eligible prospect, enter a valid email and confirm permission with evidence.';return;}create.disabled=true;try{if(session&&session.expires_at*1000-Date.now()<90000)await refresh();if(!current())return;const result=await api('/functions/v1/crm-founder',{method:'POST',body:JSON.stringify({action:'create-conversation',prospect_id:p.id,recipient_email:to.value.trim(),permission_confirmed:true,permission_evidence:ev.value.trim()})});if(!current())return;if(result?.ok!==true)throw Error('Not created');draftConversation={id:result.conversation_id,recipient:to.value.trim().toLowerCase(),prospect:p.id};send.disabled=!dispatchEnabled;output.textContent='Conversation created. No email sent. Sending remains locked pending integration testing.'; }catch(e){if(current())output.textContent=e.status===409?'Conversation blocked or already exists. Refresh inbox to check.':'Unable to confirm creation. Refresh inbox before retrying.';}finally{create.disabled=false;}};
- form.append(label,email,subject,body,permission,evidence,note,preview,create,send,output);compose.append(form);root.append(compose);
+ create.onclick=async()=>{if(!current())return;const p=prospectsCache.find(p=>p.id===pick.value),to=email.querySelector('input'),ev=evidence.querySelector('textarea');if(!p||closedStage(p.stage)||!to.value.trim()||!to.checkValidity()||!check.checked||!ev.value.trim()){output.textContent='Select an eligible prospect, enter a valid email and confirm permission with evidence.';return;}create.disabled=true;try{if(session&&session.expires_at*1000-Date.now()<90000)await refresh();if(!current())return;const result=await api('/functions/v1/crm-founder',{method:'POST',body:JSON.stringify({action:'create-conversation',prospect_id:p.id,recipient_email:to.value.trim(),permission_confirmed:true,permission_evidence:ev.value.trim()})});if(!current())return;if(result?.ok!==true)throw Error('Not created');output.textContent='Conversation created. No email sent. Refresh inbox and expand its draft conversation to prepare delivery.'; }catch(e){if(current())output.textContent=e.status===409?'Conversation blocked or already exists. Refresh inbox to check.':'Unable to confirm creation. Refresh inbox before retrying.';}finally{create.disabled=false;}};
+ form.append(label,email,subject,body,permission,evidence,note,preview,create,output);compose.append(form);root.append(compose);
  const search=document.createElement('input');search.placeholder='Search business or email';search.setAttribute('aria-label','Search conversations');root.append(search);
  const list=element('div','');root.append(list);
  let threadSeq=0;
  function render(){threadSeq++;list.replaceChildren();const q=search.value.toLowerCase().trim();const visible=rows.filter(c=>(c.recipient_email+' '+(prospectsCache.find(p=>p.id===c.prospect_id)?.business||'')).toLowerCase().includes(q));list.append(element('p',visible.length+' conversations shown · latest 200 loaded'));
- for(const c of visible){const d=element('details','');const name=prospectsCache.find(p=>p.id===c.prospect_id)?.business||c.recipient_email;d.append(element('summary',name+' · '+c.status));d.append(element('p',c.recipient_email+' · '+(c.opted_out?'Opted out':c.ai_enabled?'AI enabled':'AI disabled')+' · '+(c.outreach_permission?'Permission recorded':'Permission not recorded')));const controls=element('div',''),feedback=element('p','');feedback.setAttribute('aria-live','polite');for(const [action,label] of [['disable_ai','Disable AI'],['takeover','Take over'],['resume','Authorize AI resume']]){const b=element('button',label);b.type='button';b.className='btn btn-ghost';b.disabled=action==='resume'&&(c.opted_out||!c.outreach_permission||!['active','human_takeover','awaiting_verification'].includes(c.status));b.onclick=async()=>{if(!current())return;if(action==='resume'&&!confirm('Authorize automated replies for this conversation?'))return;b.disabled=true;try{if(session&&session.expires_at*1000-Date.now()<90000)await refresh();if(!current())return;const result=await api('/functions/v1/crm-founder',{method:'POST',body:JSON.stringify({action:'control-conversation',conversation_id:c.id,control:action,approved:true})});if(!current())return;if(!result?.ok)throw Error('Not saved');await loadInbox();}catch(e){if(current())feedback.textContent=e.status===503?'AI integration is not ready.':'Unable to confirm change. Refresh inbox before retrying.';}finally{b.disabled=false;}};controls.append(b);}d.append(controls,feedback);const thread=element('div','');d.append(thread);d.ontoggle=async()=>{if(!d.open||!current())return;const n=++threadSeq;for(const other of list.querySelectorAll('details'))if(other!==d)other.open=false;thread.textContent='Loading messages…';try{const messages=await api('/rest/v1/crm_messages?select=id,direction,message_text,message_timestamp,delivery_status&conversation_id=eq.'+encodeURIComponent(c.id)+'&order=message_timestamp.desc,id.desc&limit=100');if(!current()||n!==threadSeq||!d.open)return;thread.replaceChildren(element('p','Latest '+messages.length+' messages'));for(const m of messages.reverse()){const a=element('article','');const body=element('p',m.message_text);body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';a.append(element('h3',m.direction==='inbound'?'Customer':'ThreeStack'),element('p',new Date(m.message_timestamp).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' · '+m.delivery_status),body);thread.append(a);}}catch{if(current()&&n===threadSeq&&d.open)thread.textContent='Unable to load messages. Reopen conversation to retry.';}};list.append(d);}
+ for(const c of visible){const d=element('details','');const name=prospectsCache.find(p=>p.id===c.prospect_id)?.business||c.recipient_email;d.append(element('summary',name+' · '+c.status));d.append(element('p',c.recipient_email+' · '+(c.opted_out?'Opted out':c.ai_enabled?'AI enabled':'AI disabled')+' · '+(c.outreach_permission?'Permission recorded':'Permission not recorded')));const controls=element('div',''),feedback=element('p','');feedback.setAttribute('aria-live','polite');for(const [action,label] of [['disable_ai','Disable AI'],['takeover','Take over'],['resume','Authorize AI resume']]){const b=element('button',label);b.type='button';b.className='btn btn-ghost';b.disabled=action==='resume'&&(c.opted_out||!c.outreach_permission||!['active','human_takeover','awaiting_verification'].includes(c.status));b.onclick=async()=>{if(!current())return;if(action==='resume'&&!confirm('Authorize automated replies for this conversation?'))return;b.disabled=true;try{if(session&&session.expires_at*1000-Date.now()<90000)await refresh();if(!current())return;const result=await api('/functions/v1/crm-founder',{method:'POST',body:JSON.stringify({action:'control-conversation',conversation_id:c.id,control:action,approved:true})});if(!current())return;if(!result?.ok)throw Error('Not saved');await loadInbox();}catch(e){if(current())feedback.textContent=e.status===503?'AI integration is not ready.':'Unable to confirm change. Refresh inbox before retrying.';}finally{b.disabled=false;}};controls.append(b);}d.append(controls,feedback);
+  // Existing drafts must be sent from their actual conversation ID, never by creating another record.
+  // Browser-side internal QA allowlist; server-side CRM_TEST_ONLY remains authoritative.
+  if(c.status==='draft'){
+   const qaRecipient=c.recipient_email.trim().toLowerCase()==='echanocedrick@gmail.com';
+   const eligible=qaRecipient&&c.outreach_permission===true&&c.opted_out!==true&&c.ai_enabled!==true;
+   const section=element('section','');
+   section.append(element('h3','Initial email for this draft'));
+   if(!eligible){
+    section.append(element('p','Sending unavailable: this conversation is not an eligible internal QA draft.'));
+   }else{
+    const subjectField=field('subject','','text',300),messageField=field('message','','textarea',20000);
+    const subjectInput=subjectField.querySelector('input'),messageInput=messageField.querySelector('textarea');
+    subjectInput.required=true;messageInput.required=true;
+    const permissionLabel=element('label','');
+    const permissionCheck=document.createElement('input');permissionCheck.type='checkbox';
+    permissionLabel.append(permissionCheck,document.createTextNode(' I authorize one internal test email to '+c.recipient_email+'.'));
+    const preview=element('button','Preview email');preview.type='button';preview.className='btn btn-ghost';
+    const sendButton=element('button',internalTestReady?'Send one internal test email':'Sending locked');
+    sendButton.type='button';sendButton.className='btn btn-primary';sendButton.disabled=!internalTestReady;
+    const state=element('p',internalTestReady?'Internal QA safeguards are active. No email is sent until you confirm.':'Sending is locked. Keep server safeguards in place; reload Messaging after the controlled test gates are enabled.');
+    state.setAttribute('aria-live','polite');
+    preview.onclick=()=>{
+     const subj=subjectInput.value.trim(),msg=messageInput.value.trim();
+     if(!subj||!msg){state.textContent='Enter both a subject and message before previewing.';return;}
+     state.replaceChildren(element('h4','Draft preview — not sent'),element('p','To: '+c.recipient_email),element('p','Subject: '+subj));
+     const content=element('p',msg);content.style.whiteSpace='pre-wrap';content.style.overflowWrap='anywhere';state.append(content);
+    };
+    let attempted=false;
+    sendButton.onclick=async()=>{
+     if(attempted||!internalTestReady||!current())return;
+     const subj=subjectInput.value.trim(),msg=messageInput.value.trim();
+     if(!subj||!msg||subj.length>300||msg.length>20000||!permissionCheck.checked){
+      state.textContent='Enter a subject and message, then explicitly authorize the internal test.';return;
+     }
+     if(!confirm('Send ONE email to '+c.recipient_email+' from this exact draft? Do not resend even if delivery times out.'))return;
+     attempted=true;sendButton.disabled=true;subjectInput.readOnly=true;messageInput.readOnly=true;permissionCheck.disabled=true;
+     state.textContent='One dispatch request submitted. Do not retry or refresh during delivery.';
+     try{
+      if(session&&session.expires_at*1000-Date.now()<90000)await refresh();
+      if(!current())return;
+      const receipt=await api('/functions/v1/crm-founder',{
+       method:'POST',
+       body:JSON.stringify({action:'reserve-send',approved:true,conversation_id:c.id,subject:subj,message:msg}),
+       signal:AbortSignal.timeout(105000)
+      });
+      if(!current())return;
+      if(receipt?.sent===true){
+       state.textContent=receipt.crm_synced===true?'Gmail reported delivery and CRM sync. Verify Gmail Sent and refresh inbox.':'Gmail reported delivery, but CRM reconciliation is required. Do not resend.';
+      }else{
+       state.textContent='Delivery not confirmed. Check Gmail Sent and CRM claims before any further action. Do not resend.';
+      }
+     }catch(e){
+      if(current())state.textContent=e.status===409?'Dispatch blocked or already reserved. Do not resend; check the CRM claim.':'Delivery uncertain or sending locked. Do not resend. Reconcile Gmail Sent and CRM claims.';
+     }
+    };
+    section.append(subjectField,messageField,permissionLabel,preview,sendButton,state);
+   }
+   d.append(section);
+  }
+  const thread=element('div','');d.append(thread);d.ontoggle=async()=>{if(!d.open||!current())return;const n=++threadSeq;for(const other of list.querySelectorAll('details'))if(other!==d)other.open=false;thread.textContent='Loading messages…';try{const messages=await api('/rest/v1/crm_messages?select=id,direction,message_text,message_timestamp,delivery_status&conversation_id=eq.'+encodeURIComponent(c.id)+'&order=message_timestamp.desc,id.desc&limit=100');if(!current()||n!==threadSeq||!d.open)return;thread.replaceChildren(element('p','Latest '+messages.length+' messages'));for(const m of messages.reverse()){const a=element('article','');const body=element('p',m.message_text);body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';a.append(element('h3',m.direction==='inbound'?'Customer':'ThreeStack'),element('p',new Date(m.message_timestamp).toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' · '+m.delivery_status),body);thread.append(a);}}catch{if(current()&&n===threadSeq&&d.open)thread.textContent='Unable to load messages. Reopen conversation to retry.';}};list.append(d);}
  if(!visible.length)list.append(element('p','No matching conversations. Email sending is not enabled yet.'));}
  search.oninput=render;render();
  }catch{if(current())root.textContent='Unable to load inbox. Reopen Messaging to retry.';}
